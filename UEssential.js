@@ -1,5 +1,5 @@
 /*-----------------------------------------------------------------------
-UEssential 基础生存插件 - v1.2.9
+UEssential 基础生存插件 - v1.3.0
 Copyright (c) 2024-2026 wuw111. All rights reserved.
 [授权声明 - CASAL v1.0]
 本项目采用 Cloud-Aware Source-Available License v1.0（CASAL v1.0）授权，协议全文见同目录 LICENSE 文件。
@@ -10,7 +10,7 @@ Copyright (c) 2024-2026 wuw111. All rights reserved.
 项目地址：https://github.com/wuw111/UEssential
 -----------------------------------------------------------------------*/
 const PLUGIN_NAME = "UEssential";
-const VERSION = [1, 2, 9];
+const VERSION = [1, 3, 0];
 const PREFIX = "§b§l[UEssential]§r ";
 const DIR_PATH = "plugins/" + PLUGIN_NAME;
 const LANG_PATH = DIR_PATH + "/lang";
@@ -25,9 +25,12 @@ const DEFAULT_CONFIG = {
     economy: { type: "llmoney", sbName: "money", transferTaxRate: 0.05 },
     wordFilter: { enabled: true, words: ["傻逼", "sb", "死了"] },
     tps: { enabled: true, playerEnabled: true, costFormula: "200 * Math.pow(1.01, count)" },
-    ban: { enabled: true, cloudBlackBE: true, cloudUniteBan: false, cloudRecordToLocal: false },
+    ban: {
+        enabled: true, cloudBlackBE: true, cloudUniteBan: false, cloudRecordToLocal: false,
+        exemptIps: ["127.0.0.1", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+    },
     tpa: {
-        enabled: true, timeoutSeconds: 60, refundRate: 0.8,
+        enabled: true, timeoutSeconds: 60, refundRate: 0.8, toastNotify: true,
         costFormula: "10 * Math.pow(1.001, count)",
         conditions: { enableLimits: true, targetMinMoney: 10000, senderMinMoney: 20000, sbName: "" }
     },
@@ -53,7 +56,7 @@ const DEFAULT_CONFIG = {
     motd: { enabled: false, intervalSeconds: 5, list: ["§b欢迎来到服务器", "§a当前在线: {online}", "§e当前TPS: {tps}"] },
     customCommands: { enabled: true, superAdmins: ["9999999999999999"] },
     playerManage: { enabled: true },
-    playerDatabase: { enabled: true, autoBackup: true, backupIntervalDays: 1, queryMinLength: 3 },
+    playerDatabase: { enabled: true, autoBackup: true, backupIntervalDays: 1, maxBackupFiles: 14, queryMinLength: 3 },
     webhub: {
         enabled: true,
         allowAdminActions: true,
@@ -106,7 +109,24 @@ const defaultLangData = {
     "zh_CN": {
         "general.none": "无",
         "general.unknown": "未知",
+        "general.no": "否",
+        "general.days": "{days} 天",
         "general.back": "返回上级菜单",
+        "general.confirm": "确认",
+        "general.cancel": "取消",
+        "general.page_prev": "上一页",
+        "general.page_next": "下一页",
+        "general.page_title": "{title} (第 {page}/{total} 页)",
+        "general.online": "在线",
+        "general.offline": "离线",
+        "general.banned": "已封禁",
+        "general.permanent": "永久",
+        "general.dim_other": "维度 {dim}",
+        "general.gm.0": "生存模式",
+        "general.gm.1": "创造模式",
+        "general.gm.2": "冒险模式",
+        "general.gm.6": "旁观模式",
+        "general.gm.unknown": "未知模式",
         "lang.switched": "已切换语言至 {lang} / Language switched to {lang}",
         "lang.title": "切换语言 / Switch Language",
         "lang.desc": "请选择您的偏好语言：\nPlease select your preferred language:",
@@ -132,6 +152,7 @@ const defaultLangData = {
         "ban.form.dropdown": "选择在线玩家",
         "ban.form.dropdown.empty": "(不选择)",
         "ban.form.input_name": "或手动输入玩家名称/XUID",
+        "ban.form.name_ph": "玩家名称或 XUID",
         "ban.form.input_days": "封禁时长 (天)",
         "ban.form.days_ph": "留空为永久",
         "ban.form.input_reason": "封禁理由",
@@ -142,6 +163,31 @@ const defaultLangData = {
         "unban.success": "已解封: {name}",
         "unban.not_found": "未找到该玩家的封禁记录。",
         "unban.console_err": "控制台必须提供目标参数。",
+
+        "ban.err.no_target": "请从下拉列表选择玩家或手动输入玩家名/XUID。",
+        "ban.detail.title": "封禁详情",
+        "ban.detail.info": "关联玩家名: {names}\n关联XUID: {xuids}\n关联IP: {ips}\n关联ClientID: {cids}\n封禁理由: {reason}\n到期时间: {expire}",
+        "ban.detail.btn.unban": "§c确认解除封禁",
+        "unban.filter.btn": "§b按关键词筛选 (当前: {kw})",
+        "unban.filter.title": "筛选封禁记录",
+        "unban.filter.input": "输入玩家名/XUID/理由关键词（留空清除筛选）",
+        "unban.exempt_entry": "§e管理排除 IP (封禁豁免)",
+        "ban.exempt.title": "排除 IP 管理 (封禁豁免)",
+        "ban.exempt.desc": "当前共 {count} 条排除规则（支持精确 IPv4/IPv6 与 CIDR 网段，如 192.168.0.0/16）。\n点击下方规则可移除：",
+        "ban.exempt.btn.add": "§a+ 添加排除 IP / 网段",
+        "ban.exempt.add.title": "添加排除 IP / 网段",
+        "ban.exempt.add.input": "输入精确 IP 或 CIDR 网段",
+        "ban.exempt.add.ph": "如 127.0.0.1 或 192.168.0.0/16",
+        "ban.exempt.err.invalid": "§c规则格式无效！请输入合法的 IPv4/IPv6 或 CIDR 网段。",
+        "ban.exempt.err.dup": "§e该排除规则已存在于名单中。",
+        "ban.exempt.err.not_found": "§c名单中未找到该规则。",
+        "ban.exempt.add.ok": "§a已添加排除规则: {rule}",
+        "ban.exempt.del.confirm_title": "确认移除排除规则",
+        "ban.exempt.del.confirm_desc": "确定要从封禁豁免名单中移除以下规则吗？\n\n{rule}\n\n移除后，该地址段将重新参与封禁判定与记录。",
+        "ban.exempt.del.ok": "§a已移除排除规则: {rule}",
+        "ban.exempt.list.msg": "排除 IP 规则 ({count}): {list}",
+        "ban.exempt.usage.add": "用法: /banexempt add <IP或CIDR>",
+        "ban.exempt.usage.remove": "用法: /banexempt remove <IP或CIDR>",
 
         "tpr.disabled": "随机传送功能目前关闭。",
         "tpr.dim_disabled": "当前维度不允许使用随机传送。",
@@ -195,6 +241,8 @@ const defaultLangData = {
         "tpa.set.off": "您的 TPA 功能已关闭。",
         "tpa.canceled": "已取消 {count} 个待处理的 TPA 请求，退还 {refund} 金币。",
         "tpa.cancel.none": "你没有待处理的 TPA 请求。",
+        "tpa.toast.title": "收到 TPA 传送请求",
+        "tpa.toast.body": "{name} 请求{type} (/ac 同意 | /de 拒绝)",
 
         "eco.main.title": "§l§6经济系统",
         "eco.main.desc": "您当前的余额为：§a{balance}§r\n请选择您要进行的操作：",
@@ -249,8 +297,20 @@ const defaultLangData = {
         "home.main.btn.publish": "管理公开家园",
         "home.add.title": "添加家园",
         "home.add.name": "输入家园名称",
+        "home.add.name_ph": "家园名称",
         "home.delete.title": "删除家园",
         "home.go.title": "前往家园",
+        "home.go.desc": "本次前往家园费用: §e{cost} 金币§r\n点击要前往的家园：",
+        "home.go.btn": "{name}\n[{dim}] {x}, {y}, {z}",
+        "home.delete.desc": "请选择要删除的家园（删除前将二次确认）：",
+        "home.delete.confirm_title": "确认删除家园",
+        "home.delete.confirm_desc": "确定要永久删除家园 [{name}] 吗？\n若该家园已公开也将同时下架且不退费。",
+        "home.pub.remove.confirm_title": "确认下架公开家园",
+        "home.pub.remove.confirm_desc": "确定要下架公开家园 [{name}] 吗？\n注意：下架后剩余天数与费用概不退还！",
+        "home.pub.list.desc_v2": "当前共 {count} 个公开家园 | 本次传送费用: §e{cost} 金币§r",
+        "home.pub.list.btn": "[{publisher}] {name}\n[{dim}] {x}, {y}, {z} | 剩余 {days} 天",
+        "home.pub.admin.confirm_title": "确认强制下架公开家园",
+        "home.pub.admin.confirm_desc": "确定要强制删除 [{publisher}] 的公开家园 [{name}] 吗？",
         "home.none": "你没有任何家园传送点。",
         "home.pub.title": "公开家园管理",
         "home.pub.btn.create": "公开发布家园传送点",
@@ -269,6 +329,7 @@ const defaultLangData = {
         "home.pub.success": "成功发布家园[{name}] {days} 天！扣除费用：{cost} 金币。",
         "home.pub.remove.title": "下架公开家园",
         "home.pub.remove.desc": "注意：下架为一次性操作，剩余时间和费用概不退还！\n请选择你要下架的家园：",
+        "home.pub.remove.btn": "{name}\n剩余: {days} 天",
         "home.pub.remove.none": "你没有任何正在公开的家园。",
         "home.pub.remove.success": "成功下架公开家园 [{name}]。",
         "home.pub.list.title": "公开家园列表",
@@ -287,6 +348,7 @@ const defaultLangData = {
         "warp.add.title": "新增 Warp",
         "warp.add.name": "Warp 名称",
         "warp.add.icon": "Warp 图标路径 (可选)",
+        "warp.add.icon_ph": "textures/... (留空为无)",
         "warp.add.dim": "维度",
         "warp.add.success": "Warp [{name}] 添加成功！",
         "warp.add.exist": "同名 Warp 已存在！",
@@ -297,6 +359,10 @@ const defaultLangData = {
         "warp.edit.success": "Warp [{name}] 修改成功！",
         "warp.none": "当前没有任何 Warp 传送点。",
         "warp.title": "Warp 传送点",
+        "warp.desc": "本次地标传送费用: §e{cost} 金币§r\n请选择目标地标：",
+        "warp.btn": "{name}\n[{dim}] {x}, {y}, {z}",
+        "warp.del.confirm_title": "确认删除地标",
+        "warp.del.confirm_desc": "确定要删除地标 [{name}] 吗？此操作不可撤销。",
         "warp.nomoney": "余额不足以支付 Warp 传送费 (需 {cost} 金币)",
         "warp.success": "已传送到地标 {name}。扣除传送费：{cost} 金币",
         "warp.invalid": "选择的坐标数据无效。",
@@ -410,6 +476,109 @@ const defaultLangData = {
         "pm.off.money.note": "管理员资金操作",
         "pm.off.money.success_sb": "§a执行成功！由于使用记分板经济，款项操作已存入离线队列，将在目标下次上线时自动生效。",
 
+        "pm.main.title": "玩家管理中心",
+        "pm.main.overview": "当前在线: {online} 人 | 数据库建档: {total} 人\n生效中封禁: {bans} 条 | 排除IP规则: {exempts} 条{spectateTip}",
+        "pm.main.spectate_tip": "\n§e[提示] 您当前正处于视奸旁观状态",
+        "pm.main.btn.unlook": "§e退出视奸并返回原位",
+        "pm.main.btn.online": "在线玩家管理 ({count} 人)",
+        "pm.main.btn.search": "搜索全服玩家 (含离线)",
+        "pm.main.btn.bans": "封禁记录管理",
+        "pm.main.btn.exempt": "排除 IP 管理 (封禁豁免)",
+        "pm.main.btn.pdb": "玩家数据库中心",
+        "pm.online.title": "在线玩家列表",
+        "pm.online.btn": "{name}{banTag}\n[{dim}] 延迟: {ping}ms | 余额: {bal}",
+        "pm.success.unlook": "§a已退出视奸模式，并传回原位置（{mode}）。",
+        "pm.err.not_looking": "§e您当前未处于视奸状态。",
+        "pm.success.tp": "§a已传送至 {name} 身边。",
+        "pm.success.tphere": "§a已将 {name} 传送到您身边。",
+        "pm.success.gm": "§a已将 {name} 的游戏模式切换为 {mode}。",
+        "pm.success.heal": "§a已为 {name} 恢复满血与满饱食度。",
+        "pm.target.desc_v2": "状态: {gm} | 生命: {hp}/{maxHp} | 位置: [{dim}] {x}, {y}, {z}\n延迟: {ping}ms (丢包 {loss}%) | 余额: {bal}\n家园: {homes} 个 | 备注: {notes} 条{banLine}",
+        "pm.target.ban_line": "\n§c[警告] 该玩家当前命中封禁记录: {reason}",
+        "pm.target.btn.tp": "快捷传送 (前往 / 拉来)",
+        "pm.target.btn.gm_heal": "模式切换与恢复",
+        "pm.target.btn.homes": "家园管理 ({count} 个)",
+        "pm.target.btn.alts": "关联小号排查",
+        "pm.target.btn.notes": "管理员备注 ({count} 条)",
+        "pm.target.btn.puppet": "替身发言 / 执行命令",
+        "pm.tp.title": "快捷传送: {name}",
+        "pm.tp.btn.to": "传送到该玩家身边",
+        "pm.tp.btn.here": "将该玩家拉到我身边",
+        "pm.gm.title": "模式与状态恢复: {name}",
+        "pm.gm.btn.0": "切换为 生存模式",
+        "pm.gm.btn.1": "切换为 创造模式",
+        "pm.gm.btn.2": "切换为 冒险模式",
+        "pm.gm.btn.6": "切换为 旁观模式",
+        "pm.gm.btn.heal": "§a一键满血并恢复饱食度",
+        "pm.puppet.title": "替身操作: {name}",
+        "pm.money.desc": "玩家 {name} 当前余额: §a{bal}§r",
+        "pm.money.note": "操作备注 (可选)",
+        "pm.money.note_def": "管理员资金调整",
+        "pm.kick.confirm_title": "确认踢出玩家",
+        "pm.kick.confirm_desc": "确定要踢出在线玩家 §e{name}§r 吗？\n理由: {reason}",
+        "pm.success.kick": "§a已将 {name} 踢出服务器。",
+        "pm.crash.confirm_title": "高危操作确认：崩溃客户端",
+        "pm.crash.confirm_desc": "§c确定要向 {name} 发送崩溃指令吗？此操作将导致对方游戏客户端立即闪退。",
+        "pm.status.info_v2": "名称: {name}\nXUID: {xuid}\nUUID: {uuid}\nIP: {ip} | OS: {os}\nClientID: {cid}\n延迟: {ping}ms | 丢包: {loss}%\n模式: {gm} | 生命: {hp}/{maxHp}\n位置: [{dim}] {x}, {y}, {z}\n余额: {bal} | 累计在线: {time} 分钟\n注册时间: {reg} | 登录次数: {logins}\n\n--- 请选择要审查的容器 ---",
+        "pm.status.btn.inv": "主背包 ({count} 格非空)",
+        "pm.status.btn.armor": "盔甲栏 ({count} 格非空)",
+        "pm.status.btn.offhand": "副手 ({item})",
+        "pm.status.btn.ender": "末影箱 ({count} 格非空)",
+        "pm.container.title": "{name} - {label}",
+        "pm.container.label.inv": "主背包",
+        "pm.container.label.armor": "盔甲栏",
+        "pm.container.label.offhand": "副手",
+        "pm.container.label.ender": "末影箱",
+        "pm.container.empty": "该容器当前为空。",
+        "pm.status.btn.remove": "§c没收 / 清除该格物品",
+        "pm.status.remove.confirm_title": "确认没收物品",
+        "pm.status.remove.confirm_desc": "确定要从 {name} 的 {label} 槽位 {slot} 清除以下物品吗？\n\n{item} x{count}\n\n§c清除后不可恢复！",
+        "pm.status.remove.ok": "§a已清除该格物品。",
+        "pm.status.remove.fail": "§c清除物品失败或该槽位已变化。",
+        "pm.off.info_v2": "当前名: {name}\n曾用名: {history}\nXUID: {xuid}\n注册时间: {reg} | 登录次数: {logins}\n最后设备 OS: {os}\n当前余额: {bal} | 待结算离线账单: {pending} 笔\nIP地址历史: {ips}\n设备ClientID历史: {cids}\n累计在线: {time} 分钟 | 最后上线: {last}\n封禁状态: {banStatus}\n管理员备注: {notes} 条 | 历史封禁: {banHist} 次",
+        "pm.off.ban_status_active": "§c封禁中 ({reason} | 到期: {expire})",
+        "pm.off.ban_status_none": "§a正常 (未封禁)",
+        "pm.off.btn.ban_detail": "§e查看当前封禁 / 解除封禁",
+        "pm.off.btn.ban_hist": "处罚历史 ({count} 条)",
+        "pm.off.ban_hist.title": "处罚历史: {name}",
+        "pm.off.ban_hist.empty": "该玩家暂无处罚历史记录。",
+        "pm.off.ban_hist.item": "[{action}] {time} ({op})\n{duration} | {reason}",
+        "pm.off.money.desc": "目标: {name}\n当前离线余额: {bal}",
+        "pm.off.money.note_input": "操作备注 (可选)",
+        "pm.homes.title": "家园管理: {name}",
+        "pm.homes.empty": "该玩家没有任何家园传送点。",
+        "pm.homes.btn": "{homeName}{pubTag}\n[{dim}] {x}, {y}, {z}",
+        "pm.homes.pub_tag": " §b[公开中]",
+        "pm.homes.detail_title": "家园操作: {name} - {home}",
+        "pm.homes.detail_desc": "坐标: [{dim}] {x}, {y}, {z}\n公开状态: {pub}",
+        "pm.homes.btn.tp": "传送到该家园检查",
+        "pm.homes.btn.del": "§c强制删除该家园",
+        "pm.homes.del_confirm_title": "确认强制删除家园",
+        "pm.homes.del_confirm_desc": "确定要强制删除玩家 {name} 的家园 [{home}] 吗？\n若该家园已公开也将一并下架。",
+        "pm.homes.del_ok": "§a已强制删除 {name} 的家园 [{home}]。",
+        "pm.homes.tp_ok": "§a已传送至 {name} 的家园 [{home}]。",
+        "pm.alts.title": "关联小号排查: {name}",
+        "pm.alts.desc": "同公网 IP 关联: {ipCount} 人 | 同设备 ClientID 关联: {cidCount} 人\n(已自动排除本地与豁免 IP)\n点击下方账号可直接跳转管理：",
+        "pm.alts.empty": "未发现任何同 IP 或同设备的关联账号。",
+        "pm.alts.btn.ban_all": "§c一键连坐封禁全部关联账号 ({count} 人)",
+        "pm.alts.item": "{name} [{matchType}] {tags}\nXUID: {xuid} | 上线: {last}",
+        "pm.alts.match_ip": "IP",
+        "pm.alts.match_cid": "设备",
+        "pm.alts.ban_all.title": "连坐封禁确认",
+        "pm.alts.ban_all.label": "将连坐封禁主目标 {name} 及全部 {count} 个关联账号（共 {total} 人）",
+        "pm.alts.ban_all.ok": "§a已完成连坐封禁，共处理 {total} 个账号。",
+        "pm.notes.title": "管理员备注: {name}",
+        "pm.notes.desc": "共 {count} 条备注，点击某条备注可查看或删除：",
+        "pm.notes.empty": "暂无管理员备注。",
+        "pm.notes.btn.add": "§a+ 新增备注",
+        "pm.notes.add.title": "新增管理员备注",
+        "pm.notes.add.input": "备注内容 (最多200字)",
+        "pm.notes.add.ok": "§a已添加备注。",
+        "pm.notes.add.err": "§c备注内容不能为空或超过200字。",
+        "pm.notes.del_confirm_title": "确认删除备注",
+        "pm.notes.del_confirm_desc": "时间: {time}\n操作人: {op}\n内容: {text}\n\n确定要删除这条备注吗？",
+        "pm.notes.del_ok": "§a已删除该条备注。",
+
         "pdb.refresh.success": "§a数据库已计算刷新完毕。当前KVDB内记录总数: {kv} | 注册记录数: {reg}",
         "pdb.export.success": "§a操作成功！数据库全量数据已手动导出至文件: {path}",
         "pdb.query.usage": "§c指令使用错误：请输入要搜索的玩家名称片段！用法: /playerdatabase query [名字]",
@@ -422,6 +591,36 @@ const defaultLangData = {
         "pdb.query.title": "检索结果: {query}",
         "pdb.query.desc": "检索完毕，共找到 {count} 名符合条件的玩家，点击可查看详情并执行管理操作：",
         "pdb.query.btn": "{name}\nXUID: {xuid} | 上线: {last}",
+        "pdb.menu.desc": "历史总注册玩家: {total}\n今日新注册: {today} | 7日活跃: {active7}\n当前在线玩家: {online}",
+        "pdb.menu.btn.search": "§b综合检索玩家 (名/XUID/IP/设备)",
+        "pdb.menu.btn.recent7": "近 7 日新注册玩家",
+        "pdb.menu.btn.last_online": "最近上线玩家",
+        "pdb.menu.btn.top_time": "累计在线时长排行",
+        "pdb.menu.btn.noted": "已记录备注的玩家",
+        "pdb.menu.btn.refresh": "刷新内存索引与统计",
+        "pdb.menu.btn.export": "手动导出全量备份",
+        "pdb.search.title": "综合检索玩家",
+        "pdb.search.mode": "检索维度",
+        "pdb.search.mode.all": "全部字段 (名字/XUID/IP/ClientID)",
+        "pdb.search.mode.name": "玩家名 / 曾用名",
+        "pdb.search.mode.xuid": "XUID",
+        "pdb.search.mode.ip": "IP 地址",
+        "pdb.search.mode.cid": "设备 ClientID",
+        "pdb.search.input": "输入检索关键词",
+        "pdb.search.ph": "至少 {min} 个字符（16位XUID或IP不受限制）",
+        "pdb.list.recent7": "近 7 日新注册玩家",
+        "pdb.list.last_online": "最近上线玩家",
+        "pdb.list.top_time": "累计在线时长排行",
+        "pdb.list.noted": "有备注的玩家档案",
+        "pdb.list.empty": "当前分类下暂无玩家记录。",
+        "pdb.list.item_btn": "{name} {tags}\n上线: {last} | 时长: {play}m",
+        "pdb.query.btn_v2": "{name} {tags}\nXUID: {xuid} | 上线: {last} | 时长: {play}m",
+        "pdb.info.not_found": "未在数据库或在线玩家中找到目标: {target}",
+        "pdb.console.stats": "玩家数据库统计 | 总建档: {total} | 今日新注册: {today} | 7日活跃: {active7} | 当前在线: {online}",
+        "pdb.console.query_header": "匹配 {count} 人（最多显示20条）：",
+        "pdb.console.query_row": "{name} ({xuid}) | 时长:{play}m | 上线:{last}",
+        "pdb.info.usage": "用法: /pdb info <玩家名或XUID>",
+        "pdb.console.info": "玩家档案: {name} ({xuid})\n状态: {status} | 封禁: {ban} | 余额: {bal}\n在线时长: {play}m | 登录次数: {logins} | OS: {os}\n最后上线: {last} | 关联小号: IP={ipCount}, 设备={cidCount}",
 
         "api.eco.add.online": "§a您收到了一笔通过系统 API 下发的拨款！\n§e金额: §a{amount}\n§e操作方: §b{sender}\n§e留言: §f{note}",
         "api.eco.reduce.online": "§c系统通过 API 扣除了您的部分资金！\n§e金额: §c{amount}\n§e操作方: §b{sender}\n§e留言: §f{note}"
@@ -432,6 +631,22 @@ for (let locale in defaultLangData) {
     let langFile = LANG_PATH + "/" + locale + ".json";
     if (!File.exists(langFile)) {
         File.writeTo(langFile, JSON.stringify(defaultLangData[locale], null, 4));
+    } else {
+        try {
+            let existingLang = JSON.parse(File.readFrom(langFile) || "{}");
+            let langModified = false;
+            for (let k in defaultLangData[locale]) {
+                if (existingLang[k] === undefined) {
+                    existingLang[k] = defaultLangData[locale][k];
+                    langModified = true;
+                }
+            }
+            if (langModified) {
+                File.writeTo(langFile, JSON.stringify(existingLang, null, 4));
+            }
+        } catch (e) {
+            logger.warn(`语言文件 ${langFile} 解析失败，将跳过自动补全: ${e}`);
+        }
     }
 }
 
@@ -485,6 +700,141 @@ if (File.exists(oldPdbPath)) {
 const regDb = new JsonConfigFile(DIR_PATH + "/regplayer.json", JSON.stringify({ total: 0, records: {} }));
 const offlineDb = new JsonConfigFile(DIR_PATH + "/offline_transfers.json", "{}");
 
+function pdbGet(xuid) {
+    if (!pdbKV || !xuid) return null;
+    let raw = pdbKV.get(xuid);
+    if (!raw) return null;
+    let pData = JSON.parse(raw);
+    if (!pData.firstJoinTime) {
+        let idxEntry = PdbIndex.get(xuid);
+        if (idxEntry && idxEntry.firstJoinTime) pData.firstJoinTime = idxEntry.firstJoinTime;
+    }
+    if (!Array.isArray(pData.notes)) pData.notes = [];
+    if (!Array.isArray(pData.banHistory)) pData.banHistory = [];
+    if (pData.loginCount == null) pData.loginCount = 0;
+    if (pData.lastOs == null) pData.lastOs = "";
+    return pData;
+}
+
+const PdbIndex = {
+    entries: new Map(),
+    build: function () {
+        this.entries.clear();
+        if (!pdbKV) return;
+        let regData = JSON.parse(regDb.read() || '{"total":0,"records":{}}');
+        let regRecords = regData.records || {};
+        let keys = pdbKV.listKey();
+        for (let k of keys) {
+            let raw = pdbKV.get(k);
+            if (!raw) continue;
+            let pData = JSON.parse(raw);
+            if (!pData.firstJoinTime && regRecords[k] && regRecords[k].ts) {
+                pData.firstJoinTime = regRecords[k].ts;
+            }
+            this.upsert(k, pData);
+        }
+    },
+    upsert: function (xuid, pData) {
+        if (!xuid || !pData) return;
+        let hist = Array.isArray(pData.historyname) ? pData.historyname.slice() : [];
+        let existing = this.entries.get(xuid);
+        let firstJoin = pData.firstJoinTime || (existing ? existing.firstJoinTime : 0);
+        this.entries.set(xuid, {
+            xuid: xuid,
+            name: pData.name || "",
+            lowerName: String(pData.name || "").toLowerCase(),
+            historyname: hist,
+            lowerHistory: hist.map(n => String(n).toLowerCase()),
+            IPs: Array.isArray(pData.IPs) ? pData.IPs.slice() : [],
+            clientIDs: Array.isArray(pData.clientIDs) ? pData.clientIDs.slice() : [],
+            OnlineTime: pData.OnlineTime || 0,
+            lastOnlineTime: pData.lastOnlineTime || 0,
+            firstJoinTime: firstJoin,
+            lastOs: pData.lastOs || "",
+            loginCount: pData.loginCount || 0,
+            notesCount: Array.isArray(pData.notes) ? pData.notes.length : 0
+        });
+    },
+    get: function (xuid) {
+        return this.entries.get(xuid) || null;
+    },
+    search: function (keyword, mode = "all") {
+        let q = String(keyword || "").trim().toLowerCase();
+        if (!q) return [];
+        let res = [];
+        for (let e of this.entries.values()) {
+            let hit = false;
+            if (mode === "name" || mode === "all") {
+                if (e.lowerName.includes(q) || e.lowerHistory.some(h => h.includes(q))) hit = true;
+            }
+            if (!hit && (mode === "xuid" || mode === "all")) {
+                if (e.xuid.toLowerCase().includes(q)) hit = true;
+            }
+            if (!hit && (mode === "ip" || mode === "all")) {
+                if (e.IPs.some(ip => String(ip).toLowerCase().includes(q))) hit = true;
+            }
+            if (!hit && (mode === "cid" || mode === "all")) {
+                if (e.clientIDs.some(c => String(c).toLowerCase().includes(q))) hit = true;
+            }
+            if (hit) res.push(e);
+        }
+        res.sort((a, b) => (b.lastOnlineTime || 0) - (a.lastOnlineTime || 0));
+        return res;
+    },
+    findExactName: function (name) {
+        let lower = String(name || "").trim().toLowerCase();
+        if (!lower) return null;
+        for (let e of this.entries.values()) {
+            if (e.lowerName === lower) return e;
+        }
+        for (let e of this.entries.values()) {
+            if (e.lowerHistory.includes(lower)) return e;
+        }
+        return null;
+    },
+    findAlts: function (xuid) {
+        let target = this.entries.get(xuid) || pdbGet(xuid);
+        if (!target) return { sameIp: [], sameCid: [] };
+        let targetIps = new Set((target.IPs || []).filter(ip => ip && !isLocalIp(ip) && !isExemptIp(ip)));
+        let targetCids = new Set((target.clientIDs || []).filter(c => !!c));
+        let sameIp = [];
+        let sameCid = [];
+        for (let e of this.entries.values()) {
+            if (e.xuid === xuid) continue;
+            if (targetIps.size > 0 && e.IPs.some(ip => targetIps.has(ip))) sameIp.push(e);
+            if (targetCids.size > 0 && e.clientIDs.some(c => targetCids.has(c))) sameCid.push(e);
+        }
+        sameIp.sort((a, b) => (b.lastOnlineTime || 0) - (a.lastOnlineTime || 0));
+        sameCid.sort((a, b) => (b.lastOnlineTime || 0) - (a.lastOnlineTime || 0));
+        return { sameIp: sameIp, sameCid: sameCid };
+    },
+    getSorted: function (type) {
+        let list = Array.from(this.entries.values());
+        if (type === "onlineTime") {
+            list.sort((a, b) => (b.OnlineTime || 0) - (a.OnlineTime || 0));
+        } else if (type === "recent7d") {
+            let cutoff = Date.now() - 7 * 86400000;
+            list = list.filter(e => e.firstJoinTime >= cutoff);
+            list.sort((a, b) => (b.firstJoinTime || 0) - (a.firstJoinTime || 0));
+        } else if (type === "noted") {
+            list = list.filter(e => e.notesCount > 0);
+            list.sort((a, b) => (b.lastOnlineTime || 0) - (a.lastOnlineTime || 0));
+        } else {
+            list.sort((a, b) => (b.lastOnlineTime || 0) - (a.lastOnlineTime || 0));
+        }
+        return list;
+    }
+};
+
+function pdbSet(xuid, pData) {
+    if (!pdbKV || !xuid || !pData) return;
+    pdbKV.set(xuid, JSON.stringify(pData));
+    PdbIndex.upsert(xuid, pData);
+}
+
+if (config.get("playerDatabase") && config.get("playerDatabase").enabled) {
+    PdbIndex.build();
+}
 
 let csvLogQueue = [];
 
@@ -510,6 +860,7 @@ let lastOnlineTimeCalcTimestamp = Date.now();
 let tpaQueue = {};
 let tprCooldowns = {};
 let activeTprs = {};
+const spectateBackup = {};
 
 const TPS_HISTORY_SIZE = 12000;
 let tickTimestamps = new Array(TPS_HISTORY_SIZE);
@@ -591,12 +942,267 @@ function sendMsg(player, key, obj) {
 
 function getPureIp(ipStr) {
     if (!ipStr) return "";
-    return ipStr.split(':')[0];
+    let s = String(ipStr).trim();
+
+    if (s.charAt(0) === "[") {
+        let end = s.indexOf("]");
+        if (end > 0) return s.slice(1, end);
+    }
+
+    if (s.indexOf(":") !== s.lastIndexOf(":")) return s;
+    let i = s.indexOf(":");
+    return i === -1 ? s : s.slice(0, i);
 }
 
 function isLocalIp(ipStr) {
     if (!ipStr) return false;
+
     return /^(127\.0\.0\.1|::1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2[0-9]|3[0-1])\.\d+\.\d+)$/.test(ipStr);
+}
+
+function ipToV4Int(ipStr) {
+    let parts = ipStr.split(".");
+    if (parts.length !== 4) return null;
+    let val = 0;
+    for (let i = 0; i < 4; i++) {
+        if (!/^\d{1,3}$/.test(parts[i])) return null;
+        let n = parseInt(parts[i], 10);
+        if (n > 255) return null;
+        val = val * 256 + n;
+    }
+    return val;
+}
+
+function ipToV6Words(ipStr) {
+    let s = ipStr;
+    if (s.indexOf(".") !== -1) {
+        let colon = s.lastIndexOf(":");
+        if (colon === -1) return null;
+        let v4 = ipToV4Int(s.slice(colon + 1));
+        if (v4 === null) return null;
+        s = s.slice(0, colon + 1) + Math.floor(v4 / 65536).toString(16) + ":" + (v4 % 65536).toString(16);
+    }
+    let halves = s.split("::");
+    if (halves.length > 2) return null;
+    let head = halves[0] ? halves[0].split(":") : [];
+    let tail = (halves.length === 2 && halves[1]) ? halves[1].split(":") : [];
+    let groups;
+    if (halves.length === 1) {
+        groups = head;
+    } else {
+        let missing = 8 - head.length - tail.length;
+        if (missing < 0) return null;
+        groups = head.concat(new Array(missing).fill("0"), tail);
+    }
+    if (groups.length !== 8) return null;
+    let words = [];
+    for (let i = 0; i < 8; i++) {
+        if (!/^[0-9a-fA-F]{1,4}$/.test(groups[i])) return null;
+        words.push(parseInt(groups[i], 16));
+    }
+    return words;
+}
+
+function ipInCidr(ipStr, rule) {
+    let ruleStr = String(rule).trim();
+    if (!ruleStr) return false;
+    let slash = ruleStr.indexOf("/");
+    let base = slash === -1 ? ruleStr : ruleStr.slice(0, slash);
+    let bits = slash === -1 ? -1 : parseInt(ruleStr.slice(slash + 1), 10);
+
+    let ip4 = ipToV4Int(ipStr);
+    let base4 = ipToV4Int(base);
+    if (ip4 !== null && base4 !== null) {
+        if (bits === -1) return ip4 === base4;
+        if (!(bits >= 0 && bits <= 32)) return false;
+        if (bits === 0) return true;
+        if (bits === 32) return ip4 === base4;
+        let shift = 32 - bits;
+        return (ip4 >>> shift) === (base4 >>> shift);
+    }
+
+    let ip6 = ipToV6Words(ipStr);
+    let base6 = ipToV6Words(base);
+    if (ip6 !== null && base6 !== null) {
+        if (bits === -1) {
+            for (let i = 0; i < 8; i++) if (ip6[i] !== base6[i]) return false;
+            return true;
+        }
+        if (!(bits >= 0 && bits <= 128)) return false;
+        let full = Math.floor(bits / 16);
+        for (let i = 0; i < full; i++) if (ip6[i] !== base6[i]) return false;
+        let rem = bits % 16;
+        if (rem === 0) return true;
+        let mask = (0xFFFF << (16 - rem)) & 0xFFFF;
+        return (ip6[full] & mask) === (base6[full] & mask);
+    }
+
+    return false;
+}
+
+function isExemptIp(ipStr) {
+    let list = config.get("ban").exemptIps || [];
+    for (let i = 0; i < list.length; i++) {
+        if (ipInCidr(ipStr, list[i])) return true;
+    }
+    return false;
+}
+
+function isValidExemptRule(rule) {
+    let s = String(rule || "").trim();
+    if (!s) return false;
+    let slash = s.indexOf("/");
+    let base = slash === -1 ? s : s.slice(0, slash);
+    let bitsStr = slash === -1 ? "" : s.slice(slash + 1);
+    if (slash !== -1 && !/^\d{1,3}$/.test(bitsStr)) return false;
+    let bits = slash === -1 ? -1 : parseInt(bitsStr, 10);
+    if (ipToV4Int(base) !== null) return bits === -1 || (bits >= 0 && bits <= 32);
+    if (ipToV6Words(base) !== null) return bits === -1 || (bits >= 0 && bits <= 128);
+    return false;
+}
+
+function getExemptIps() {
+    let banCfg = config.get("ban") || {};
+    return Array.isArray(banCfg.exemptIps) ? banCfg.exemptIps.slice() : [];
+}
+
+function addExemptIp(rule, operator) {
+    let r = String(rule || "").trim();
+    if (!isValidExemptRule(r)) return { ok: false, reason: "invalid" };
+    let banCfg = config.get("ban") || {};
+    let list = Array.isArray(banCfg.exemptIps) ? banCfg.exemptIps.slice() : [];
+    if (list.includes(r)) return { ok: false, reason: "duplicate" };
+    list.push(r);
+    banCfg.exemptIps = list;
+    config.set("ban", banCfg);
+    csvLog("BanExempt", operator || "System", "Added " + r);
+    return { ok: true, rule: r, total: list.length };
+}
+
+function removeExemptIp(rule, operator) {
+    let r = String(rule || "").trim();
+    let banCfg = config.get("ban") || {};
+    let list = Array.isArray(banCfg.exemptIps) ? banCfg.exemptIps.slice() : [];
+    let idx = list.indexOf(r);
+    if (idx === -1) return { ok: false, reason: "not_found" };
+    list.splice(idx, 1);
+    banCfg.exemptIps = list;
+    config.set("ban", banCfg);
+    csvLog("BanExempt", operator || "System", "Removed " + r);
+    return { ok: true, rule: r, total: list.length };
+}
+
+function fmtTime(ts, player) {
+    if (!ts) return tr(player || null, "general.unknown");
+    let t = new Date(ts);
+    if (isNaN(t.getTime())) return tr(player || null, "general.unknown");
+    let pad = (n) => (n < 10 ? "0" + n : "" + n);
+    return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
+}
+
+function getDimName(player, dimid) {
+    let d = Number(dimid);
+    if (d === 0 || d === 1 || d === 2) return tr(player, "back.dim_" + d);
+    return tr(player, "general.dim_other", { dim: dimid });
+}
+
+function getGameModeName(player, mode) {
+    let m = Number(mode);
+    if (m === 0 || m === 1 || m === 2 || m === 6) return tr(player, "general.gm." + m);
+    return tr(player, "general.gm.unknown");
+}
+
+function getPlayerBalanceByXuid(xuid, onlinePlayer) {
+    let eco = config.get("economy");
+    if (eco.type === "llmoney") {
+        return Math.floor(money.get(xuid) || 0);
+    }
+    if (onlinePlayer) {
+        let score = onlinePlayer.getScore(eco.sbName);
+        return Math.floor((typeof score === "number" && !isNaN(score)) ? score : 0);
+    }
+    let idInfo = data.fromXuid(xuid);
+    if (!idInfo || !idInfo.uuid) return null;
+    let offlineScore = mc.getPlayerScore(idInfo.uuid, eco.sbName);
+    return Math.floor((offlineScore === null || isNaN(offlineScore)) ? 0 : offlineScore);
+}
+
+function sendConfirmForm(player, title, content, onConfirm, onCancel) {
+    let fm = mc.newSimpleForm()
+        .setTitle(title)
+        .setContent(content || "")
+        .addButton(tr(player, "general.confirm"))
+        .addButton(tr(player, "general.cancel"));
+    player.sendForm(fm, (pl, id) => {
+        if (id === 0) {
+            if (onConfirm) onConfirm(pl);
+        } else if (onCancel) {
+            onCancel(pl);
+        }
+    });
+}
+
+function sendPagedSimpleForm(player, opts) {
+    let items = opts.items || [];
+    let pageSize = opts.pageSize || 15;
+    let totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+    let page = Math.max(0, Math.min(opts.page || 0, totalPages - 1));
+    let headerButtons = opts.headerButtons || [];
+
+    let title = totalPages > 1
+        ? tr(player, "general.page_title", { title: opts.title, page: page + 1, total: totalPages })
+        : opts.title;
+
+    let fm = mc.newSimpleForm().setTitle(title);
+    if (opts.content !== undefined && opts.content !== null) fm.setContent(opts.content);
+
+    let actions = [];
+    for (let i = 0; i < headerButtons.length; i++) {
+        let hb = headerButtons[i];
+        if (hb.image) fm.addButton(hb.text, hb.image);
+        else fm.addButton(hb.text);
+        actions.push({ type: "header", fn: hb.onClick });
+    }
+
+    let start = page * pageSize;
+    let end = Math.min(items.length, start + pageSize);
+    for (let i = start; i < end; i++) {
+        let rendered = opts.renderItem(items[i], i, player);
+        if (typeof rendered === "object" && rendered !== null) {
+            if (rendered.image) fm.addButton(rendered.text, rendered.image);
+            else fm.addButton(rendered.text);
+        } else {
+            fm.addButton(String(rendered));
+        }
+        actions.push({ type: "item", item: items[i], index: i });
+    }
+
+    if (page > 0) {
+        fm.addButton(tr(player, "general.page_prev"));
+        actions.push({ type: "page", targetPage: page - 1 });
+    }
+    if (page < totalPages - 1) {
+        fm.addButton(tr(player, "general.page_next"));
+        actions.push({ type: "page", targetPage: page + 1 });
+    }
+    if (opts.onBack) {
+        fm.addButton(tr(player, "general.back"));
+        actions.push({ type: "back" });
+    }
+
+    player.sendForm(fm, (pl, id) => {
+        if (id == null) return;
+        let act = actions[id];
+        if (act.type === "header") {
+            if (act.fn) act.fn(pl, page);
+        } else if (act.type === "item") {
+            if (opts.onSelect) opts.onSelect(pl, act.item, act.index, page);
+        } else if (act.type === "page") {
+            sendPagedSimpleForm(pl, Object.assign({}, opts, { page: act.targetPage }));
+        } else if (act.type === "back") {
+            opts.onBack(pl);
+        }
+    });
 }
 
 const Util = {
@@ -645,6 +1251,7 @@ const Eco = {
     _safeSetScore: function (player, amount) {
         let res = player.setScore(this.cfg.sbName, amount);
         if (res === false) {
+
             res = player.setScore(this.cfg.sbName, amount);
         }
         return res === true;
@@ -843,11 +1450,10 @@ mc.listen("onTick", () => {
             let players = mc.getOnlinePlayers();
             for (let pl of players) {
                 if (pl.isSimulatedPlayer()) continue;
-                let raw = pdbKV.get(pl.xuid);
-                let data = raw ? JSON.parse(raw) : null;
+                let data = pdbGet(pl.xuid);
                 if (data) {
                     data.OnlineTime = Math.round(((data.OnlineTime || 0) + inc) * 100) / 100;
-                    pdbKV.set(pl.xuid, JSON.stringify(data));
+                    pdbSet(pl.xuid, data);
                 }
             }
 
@@ -863,6 +1469,14 @@ mc.listen("onTick", () => {
                     let dir = DIR_PATH + "/export";
                     if (!File.exists(dir)) File.mkdir(dir);
                     File.writeTo(dir + `/playerdatabase_autobackup_${Util.getTodayStr()}.json`, JSON.stringify(exportObj, null, 4));
+                    let maxBackups = pDbCfg.maxBackupFiles || 0;
+                    if (maxBackups > 0) {
+                        let files = (File.getFilesList(dir) || []).filter(f => f.startsWith("playerdatabase_autobackup_") && f.endsWith(".json")).sort();
+                        while (files.length > maxBackups) {
+                            let oldest = files.shift();
+                            File.delete(dir + "/" + oldest);
+                        }
+                    }
                     dataDb.set("lastPdbBackup", now);
                     logger.info("玩家数据库已按计划完成自动备份。");
                 }
@@ -897,9 +1511,8 @@ mc.listen("onPreJoin", (player) => {
             csvLog("BanCheck", "System", `${player.name} failed local ban check: ${res.reason}`);
 
             if (config.get("playerDatabase") && config.get("playerDatabase").enabled) {
-                let raw = pdbKV.get(player.xuid);
-                if (raw) {
-                    let pData = JSON.parse(raw);
+                let pData = pdbGet(player.xuid);
+                if (pData) {
                     let modified = false;
 
                     if (pData.name !== player.name) {
@@ -913,7 +1526,7 @@ mc.listen("onPreJoin", (player) => {
                         pData.IPs.push(ip);
                         modified = true;
                     }
-                    if (modified) pdbKV.set(player.xuid, JSON.stringify(pData));
+                    if (modified) pdbSet(player.xuid, pData);
                 }
             }
 
@@ -929,15 +1542,18 @@ mc.listen("onPreJoin", (player) => {
 mc.listen("onJoin", (player) => {
     if (player.isSimulatedPlayer()) return;
 
+    let joinXuid = player.xuid;
+    let joinName = player.realName;
     let dv = player.getDevice();
     let clientId = dv ? dv.clientId : null;
     let ip = getPureIp(dv ? dv.ip : player.ip);
 
     if (config.get("playerDatabase") && config.get("playerDatabase").enabled) {
-        let xuid = player.xuid;
-        let rawPData = pdbKV.get(xuid);
-        let pData = rawPData ? JSON.parse(rawPData) : null;
-        let realName = player.realName;
+        let xuid = joinXuid;
+        let pData = pdbGet(xuid);
+        let realName = joinName;
+        let nowMs = Date.now();
+        let osStr = (dv && dv.os) ? dv.os : "";
 
         let isNew = false;
         if (!pData) {
@@ -948,14 +1564,27 @@ mc.listen("onJoin", (player) => {
                 IPs: [],
                 clientIDs: [],
                 OnlineTime: 0,
-                lastOnlineTime: Date.now()
+                lastOnlineTime: nowMs,
+                firstJoinTime: nowMs,
+                lastOs: osStr,
+                loginCount: 1,
+                notes: [],
+                banHistory: []
             };
         } else {
             if (!pData.historyname) pData.historyname = [];
             if (!pData.IPs) pData.IPs = [];
             if (!pData.clientIDs) pData.clientIDs = [];
             if (pData.OnlineTime == null) pData.OnlineTime = 0;
-            pData.lastOnlineTime = Date.now();
+            if (!pData.firstJoinTime) {
+                let idxEntry = PdbIndex.get(xuid);
+                pData.firstJoinTime = (idxEntry && idxEntry.firstJoinTime) ? idxEntry.firstJoinTime : (pData.lastOnlineTime || nowMs);
+            }
+            if (!Array.isArray(pData.notes)) pData.notes = [];
+            if (!Array.isArray(pData.banHistory)) pData.banHistory = [];
+            if (osStr) pData.lastOs = osStr;
+            pData.loginCount = (pData.loginCount || 0) + 1;
+            pData.lastOnlineTime = nowMs;
 
             if (pData.name !== realName) {
                 if (!pData.historyname.includes(pData.name)) pData.historyname.push(pData.name);
@@ -966,7 +1595,7 @@ mc.listen("onJoin", (player) => {
         if (ip && (typeof isLocalIp === 'undefined' || !isLocalIp(ip)) && !pData.IPs.includes(ip)) pData.IPs.push(ip);
         if (clientId && !pData.clientIDs.includes(clientId)) pData.clientIDs.push(clientId);
 
-        pdbKV.set(xuid, JSON.stringify(pData));
+        pdbSet(xuid, pData);
 
         if (isNew) {
             let regData = JSON.parse(regDb.read() || '{"total":0,"records":{}}');
@@ -998,46 +1627,47 @@ mc.listen("onJoin", (player) => {
             csvLog("BanCheck", "System", `${player.realName} passed local deep ban check`);
         }
 
-        checkCloudBan(player.xuid, player.realName, ip, clientId, (banned, reason) => {
+        checkCloudBan(joinXuid, joinName, ip, clientId, (banned, reason) => {
             if (banned) {
-                let p = mc.getPlayer(player.xuid);
+                let p = mc.getPlayer(joinXuid);
                 if (p) p.kick(tr(p, "ban.kick.cloud", { reason: reason }));
 
                 if (config.get("ban").cloudRecordToLocal) {
-                    addLocalBan({ xuid: player.xuid, name: player.realName, ip: ip, clientId: clientId }, "Cloud Ban: " + reason, null);
+                    addLocalBan({ xuid: joinXuid, name: joinName, ip: ip, clientId: clientId }, "Cloud Ban: " + reason, null);
                 }
             }
         });
     }
 
-    let offTransfers = JSON.parse(offlineDb.read() || "{}");
-    if (offTransfers[player.xuid]) {
-        let records = offTransfers[player.xuid];
+    let initOff = JSON.parse(offlineDb.read() || "{}");
+    if (Array.isArray(initOff[joinXuid]) && initOff[joinXuid].length > 0) {
         setTimeout(() => {
-            let p = mc.getPlayer(player.xuid);
-            if (p) {
-                for (let r of records) {
-                    if (r.amount > 0) {
-                        Eco.add(p, r.amount);
-                        p.tell(PREFIX + tr(p, "eco.offline.receive", { amount: r.amount, sender: r.senderName, time: r.time, note: r.note || tr(p, "general.none") }));
-                    } else if (r.amount < 0) {
-                        let absAmt = Math.abs(r.amount);
-                        let current = Eco.get(p);
-                        Eco.set(p, current + r.amount);
-                        p.tell(PREFIX + tr(p, "eco.offline.deduct", { amount: absAmt, sender: r.senderName, time: r.time, note: r.note || tr(p, "general.none") }));
-                    } else if (r.amount === 0) {
-                        p.tell(PREFIX + tr(p, "eco.offline.notify", { sender: r.senderName, time: r.time, note: r.note || tr(p, "general.none") }));
-                    }
+            let p = mc.getPlayer(joinXuid);
+            if (!p) return;
+            let latestOff = JSON.parse(offlineDb.read() || "{}");
+            let records = latestOff[joinXuid];
+            if (!Array.isArray(records) || records.length === 0) return;
+            for (let r of records) {
+                if (r.amount > 0) {
+                    Eco.add(p, r.amount);
+                    p.tell(PREFIX + tr(p, "eco.offline.receive", { amount: r.amount, sender: r.senderName, time: r.time, note: r.note || tr(p, "general.none") }));
+                } else if (r.amount < 0) {
+                    let absAmt = Math.abs(r.amount);
+                    let current = Eco.get(p);
+                    Eco.set(p, current + r.amount);
+                    p.tell(PREFIX + tr(p, "eco.offline.deduct", { amount: absAmt, sender: r.senderName, time: r.time, note: r.note || tr(p, "general.none") }));
+                } else if (r.amount === 0) {
+                    p.tell(PREFIX + tr(p, "eco.offline.notify", { sender: r.senderName, time: r.time, note: r.note || tr(p, "general.none") }));
                 }
-                delete offTransfers[player.xuid];
-                offlineDb.write(JSON.stringify(offTransfers, null, 4));
             }
+            delete latestOff[joinXuid];
+            offlineDb.write(JSON.stringify(latestOff, null, 4));
         }, 3000);
     }
 
     if (config.get("notice").enabled) {
         setTimeout(() => {
-            let p = mc.getPlayer(player.xuid);
+            let p = mc.getPlayer(joinXuid);
             if (p) {
                 let currentNotice = config.get("notice").content;
                 let noticeHash = data.toMD5(currentNotice);
@@ -1052,12 +1682,12 @@ mc.listen("onJoin", (player) => {
 
 mc.listen("onLeft", (player) => {
     if (activeTprs[player.xuid]) delete activeTprs[player.xuid];
+    if (spectateBackup[player.xuid]) delete spectateBackup[player.xuid];
     if (player.isSimulatedPlayer() || !config.get("playerDatabase").enabled) return;
-    let raw = pdbKV.get(player.xuid);
-    if (raw) {
-        let data = JSON.parse(raw);
-        data.lastOnlineTime = Date.now();
-        pdbKV.set(player.xuid, JSON.stringify(data));
+    let pData = pdbGet(player.xuid);
+    if (pData) {
+        pData.lastOnlineTime = Date.now();
+        pdbSet(player.xuid, pData);
     }
 });
 
@@ -1196,7 +1826,6 @@ function processTpr(player) {
 
     launchTprFlight(player, cfg, dimCfg);
 }
-
 
 function getAvgTps(expectedSeconds) {
     if (tickTotalCount < 2) return (20.00).toFixed(2);
@@ -1341,6 +1970,8 @@ function checkLocalBan(xuid, name, ip, clientId) {
     let now = Date.now();
     let modified = false;
 
+    let useIp = (ip && !isExemptIp(ip)) ? ip : null;
+
     for (let i = bans.length - 1; i >= 0; i--) {
         let b = bans[i];
         if (b.expireTime && b.expireTime < now) {
@@ -1352,7 +1983,7 @@ function checkLocalBan(xuid, name, ip, clientId) {
         let match = false;
         if (xuid && b.xuids.includes(xuid)) match = true;
         if (name && b.names.includes(name)) match = true;
-        if (ip && b.ips.includes(ip)) match = true;
+        if (useIp && b.ips.includes(useIp)) match = true;
         if (clientId && b.clientIds.includes(clientId)) match = true;
 
         if (match) {
@@ -1360,7 +1991,7 @@ function checkLocalBan(xuid, name, ip, clientId) {
             matchedBan = b;
             if (xuid && !b.xuids.includes(xuid)) { b.xuids.push(xuid); modified = true; }
             if (name && !b.names.includes(name)) { b.names.push(name); modified = true; }
-            if (ip && !b.ips.includes(ip)) { b.ips.push(ip); modified = true; }
+            if (useIp && !b.ips.includes(useIp)) { b.ips.push(useIp); modified = true; }
             if (clientId && !b.clientIds.includes(clientId)) { b.clientIds.push(clientId); modified = true; }
         }
     }
@@ -1368,31 +1999,87 @@ function checkLocalBan(xuid, name, ip, clientId) {
     if (modified) {
         bans = mergeBans(bans);
         banDb.set("list", bans);
+        whInvalidateCache("bans");
     }
 
     if (isBanned) return { banned: true, reason: matchedBan.reason };
     return { banned: false };
 }
 
+function appendBanHistory(xuids, action, operator, days, reason) {
+    let pDbCfg = config.get("playerDatabase");
+    if (!pDbCfg || !pDbCfg.enabled || !Array.isArray(xuids) || xuids.length === 0) return;
+    let unique = [...new Set(xuids.filter(x => !!x))];
+    let nowStr = fmtTime(Date.now());
+    for (let xuid of unique) {
+        let pData = pdbGet(xuid);
+        if (!pData) continue;
+        if (!Array.isArray(pData.banHistory)) pData.banHistory = [];
+        pData.banHistory.unshift({
+            action: action,
+            time: nowStr,
+            operator: operator || "Console",
+            days: days || null,
+            reason: reason || ""
+        });
+        if (pData.banHistory.length > 20) pData.banHistory = pData.banHistory.slice(0, 20);
+        pdbSet(xuid, pData);
+    }
+}
+
+function buildActiveBanLookup() {
+    let bans = banDb.get("list") || [];
+    let now = Date.now();
+    let byXuid = new Map();
+    let byName = new Map();
+    for (let i = 0; i < bans.length; i++) {
+        let b = bans[i];
+        if (b.expireTime && b.expireTime < now) continue;
+        if (b.xuids) {
+            for (let x of b.xuids) if (!byXuid.has(x)) byXuid.set(x, b);
+        }
+        if (b.names) {
+            for (let n of b.names) if (!byName.has(n)) byName.set(n, b);
+        }
+    }
+    return {
+        find: (xuid, name) => (xuid && byXuid.get(xuid)) || (name && byName.get(name)) || null
+    };
+}
+
+function findActiveBanByXuidOrName(xuid, name) {
+    let bans = banDb.get("list") || [];
+    let now = Date.now();
+    for (let i = 0; i < bans.length; i++) {
+        let b = bans[i];
+        if (b.expireTime && b.expireTime < now) continue;
+        if (xuid && b.xuids && b.xuids.includes(xuid)) return b;
+        if (name && b.names && b.names.includes(name)) return b;
+    }
+    return null;
+}
+
 function addLocalBan(info, reason, durationDays) {
     let bans = banDb.get("list") || [];
     let expire = durationDays ? Date.now() + durationDays * 86400000 : null;
-    
+
     let cleanArray = (arr) => [...new Set(arr.filter(item => item !== null && item !== undefined && item !== ""))];
 
     let newBan = {
         id: system.randomGuid(),
         xuids: cleanArray(Array.isArray(info.xuid) ? info.xuid : (info.xuid ? [info.xuid] : [])),
         names: cleanArray(Array.isArray(info.name) ? info.name : (info.name ? [info.name] : [])),
-        ips: cleanArray(Array.isArray(info.ip) ? info.ip : (info.ip ? [info.ip] : [])),
+
+        ips: cleanArray(Array.isArray(info.ip) ? info.ip : (info.ip ? [info.ip] : [])).filter(item => !isExemptIp(item)),
         clientIds: cleanArray(Array.isArray(info.clientId) ? info.clientId : (info.clientId ? [info.clientId] : [])),
         reason: reason || tr(null, "ban.reason.default"),
         expireTime: expire
     };
-    
+
     bans.push(newBan);
     bans = mergeBans(bans);
     banDb.set("list", bans);
+    whInvalidateCache("bans");
 }
 
 function checkCloudBan(xuid, name, ip, clientId, callback) {
@@ -1478,13 +2165,13 @@ function checkCloudBan(xuid, name, ip, clientId, callback) {
 
 function sendBanForm(admin) {
     let onlinePlayers = mc.getOnlinePlayers().filter(p => !p.isSimulatedPlayer());
-    
+
     let pList = onlinePlayers.map(p => ({ xuid: p.xuid, name: p.realName }));
     let names = pList.map(p => p.name);
 
     let fm = mc.newCustomForm().setTitle(tr(admin, "ban.form.title"));
     fm.addDropdown(tr(admin, "ban.form.dropdown"), [tr(admin, "ban.form.dropdown.empty"), ...names], 0);
-    fm.addInput(tr(admin, "ban.form.input_name"), "Name or XUID", "");
+    fm.addInput(tr(admin, "ban.form.input_name"), tr(admin, "ban.form.name_ph"), "");
     fm.addInput(tr(admin, "ban.form.input_days"), tr(admin, "ban.form.days_ph"), "");
     fm.addInput(tr(admin, "ban.form.input_reason"), tr(admin, "ban.form.reason_ph"), tr(admin, "ban.reason.default"));
 
@@ -1496,11 +2183,12 @@ function sendBanForm(admin) {
         if (data[1] && data[1].trim() !== "") {
             targetStr = data[1].trim();
         } else if (data[0] > 0) {
+
             let tXuid = pList[data[0] - 1].xuid;
             targetPlayer = mc.getPlayer(tXuid);
             targetStr = pList[data[0] - 1].name;
         } else {
-            sendMsg(pl, "error.player_only");
+            sendMsg(pl, "ban.err.no_target");
             return;
         }
 
@@ -1525,7 +2213,8 @@ function processBan(admin, targetStr, targetPlayer, days, reason) {
         info.name.push(targetPlayer.realName);
         let dv = targetPlayer.getDevice();
         let pip = getPureIp(dv ? dv.ip : targetPlayer.ip);
-        if (pip && !isLocalIp(pip)) info.ip.push(pip);
+
+        if (pip && !isExemptIp(pip)) info.ip.push(pip);
         if (dv && dv.clientId) info.clientId.push(dv.clientId);
     } else {
         if (/^\d{16}$/.test(targetStr)) info.xuid.push(targetStr);
@@ -1537,37 +2226,29 @@ function processBan(admin, targetStr, targetPlayer, days, reason) {
         let pXuid = info.xuid.length > 0 ? info.xuid[0] : null;
 
         if (pXuid) {
-            let raw = pdbKV.get(pXuid);
-            if (raw) pData = JSON.parse(raw);
+            pData = pdbGet(pXuid);
         } else if (info.name.length > 0) {
-            let tName = info.name[0];
-            let keys = pdbKV.listKey();
-            for (let k of keys) {
-                let raw = pdbKV.get(k);
-                if (raw) {
-                    let d = JSON.parse(raw);
-                    if (d.name === tName || (d.historyname && d.historyname.includes(tName))) {
-                        pData = d;
-                        info.xuid.push(k);
-                        break;
-                    }
-                }
+            let entry = PdbIndex.findExactName(info.name[0]);
+            if (entry) {
+                pData = pdbGet(entry.xuid);
+                info.xuid.push(entry.xuid);
             }
         }
 
         if (pData) {
             if (pData.name && !info.name.includes(pData.name)) info.name.push(pData.name);
             if (pData.historyname) pData.historyname.forEach(n => { if (!info.name.includes(n)) info.name.push(n); });
-            
-            if (pData.IPs) pData.IPs.forEach(ip => { 
-                if (!isLocalIp(ip) && !info.ip.includes(ip)) info.ip.push(ip); 
+
+            if (pData.IPs) pData.IPs.forEach(ip => {
+                if (!isExemptIp(ip) && !info.ip.includes(ip)) info.ip.push(ip);
             });
-            
+
             if (pData.clientIDs) pData.clientIDs.forEach(cid => { if (!info.clientId.includes(cid)) info.clientId.push(cid); });
         }
     }
 
     addLocalBan(info, reason, days);
+    appendBanHistory(info.xuid, "BAN", admin.realName || "Console", days, reason);
 
     let targetP = targetPlayer || (info.xuid.length > 0 ? mc.getPlayer(info.xuid[0]) : null) || (info.name.length > 0 ? mc.getPlayer(info.name[0]) : null);
     if (targetP) targetP.kick(tr(targetP, "ban.kick.local", { reason: reason }));
@@ -1577,28 +2258,148 @@ function processBan(admin, targetStr, targetPlayer, days, reason) {
     csvLog("Ban", admin.realName || "Console", `Banned ${tNameOrXuid} for ${days ? days + " days" : "forever"}`);
 }
 
-function sendUnbanForm(admin) {
+function unbanById(banId, operator) {
     let bans = banDb.get("list") || [];
-    if (bans.length === 0) {
+    for (let i = 0; i < bans.length; i++) {
+        if (bans[i].id !== banId) continue;
+        let targetBan = bans[i];
+        bans.splice(i, 1);
+        banDb.set("list", bans);
+        whInvalidateCache("bans");
+        let namesStr = targetBan.names.length > 0 ? targetBan.names.join(", ") : targetBan.xuids.join(", ");
+        appendBanHistory(targetBan.xuids, "UNBAN", operator || "Console", null, targetBan.reason);
+        csvLog("Unban", operator || "Console", `Unbanned ${namesStr}`);
+        return { ok: true, namesStr: namesStr };
+    }
+    return { ok: false };
+}
+
+function sendBanDetailForm(admin, banId, onBack) {
+    let bans = banDb.get("list") || [];
+    let b = bans.find(item => item.id === banId);
+    if (!b) {
+        sendMsg(admin, "unban.not_found");
+        if (onBack) onBack(admin);
+        return;
+    }
+    let none = tr(admin, "general.none");
+    let infoStr = tr(admin, "ban.detail.info", {
+        names: (b.names && b.names.length) ? b.names.join(", ") : none,
+        xuids: (b.xuids && b.xuids.length) ? b.xuids.join(", ") : none,
+        ips: (b.ips && b.ips.length) ? b.ips.join(", ") : none,
+        cids: (b.clientIds && b.clientIds.length) ? b.clientIds.join(", ") : none,
+        reason: b.reason || none,
+        expire: b.expireTime ? fmtTime(b.expireTime) : tr(admin, "general.permanent")
+    });
+    let fm = mc.newSimpleForm().setTitle(tr(admin, "ban.detail.title")).setContent(infoStr)
+        .addButton(tr(admin, "ban.detail.btn.unban"));
+    if (onBack) fm.addButton(tr(admin, "general.back"));
+
+    admin.sendForm(fm, (pl, id) => {
+        if (id === 0) {
+            let res = unbanById(banId, pl.realName);
+            if (res.ok) sendMsg(pl, "unban.success", { name: res.namesStr });
+            else sendMsg(pl, "unban.not_found");
+            if (onBack) onBack(pl);
+        } else if (id === 1 && onBack) {
+            onBack(pl);
+        }
+    });
+}
+
+function sendUnbanForm(admin, onBack, filterKw) {
+    let allBans = banDb.get("list") || [];
+    let now = Date.now();
+    let activeBans = allBans.filter(b => !b.expireTime || b.expireTime >= now);
+    let kw = String(filterKw || "").trim().toLowerCase();
+    let filtered = kw ? activeBans.filter(b => {
+        return (b.names || []).some(n => n.toLowerCase().includes(kw))
+            || (b.xuids || []).some(x => x.toLowerCase().includes(kw))
+            || String(b.reason || "").toLowerCase().includes(kw);
+    }) : activeBans;
+
+    if (filtered.length === 0 && !kw && !onBack) {
         sendMsg(admin, "unban.none");
         return;
     }
 
-    let fm = mc.newSimpleForm().setTitle(tr(admin, "unban.form.title"));
-    bans.forEach(b => {
-        let title = (b.names.length > 0 ? b.names.join(", ") : b.xuids.join(", "));
-        let exp = b.expireTime ? new Date(b.expireTime).toLocaleString() : "永久";
-        fm.addButton(`${title}\n${exp}`);
-    });
+    let headerButtons = [
+        {
+            text: tr(admin, "unban.filter.btn", { kw: filterKw || tr(admin, "general.none") }),
+            onClick: (pl) => {
+                let cfm = mc.newCustomForm().setTitle(tr(pl, "unban.filter.title"))
+                    .addInput(tr(pl, "unban.filter.input"), "", filterKw || "");
+                pl.sendForm(cfm, (pl2, data) => {
+                    if (data == null) sendUnbanForm(pl2, onBack, filterKw);
+                    else sendUnbanForm(pl2, onBack, (data[0] || "").trim());
+                });
+            }
+        },
+        {
+            text: tr(admin, "unban.exempt_entry"),
+            onClick: (pl) => sendExemptIpMenu(pl, (pl2) => sendUnbanForm(pl2, onBack, filterKw))
+        }
+    ];
 
-    admin.sendForm(fm, (pl, id) => {
-        if (id == null) return;
-        let targetBan = bans[id];
-        bans.splice(id, 1);
-        banDb.set("list", bans);
-        let namesStr = targetBan.names.length > 0 ? targetBan.names.join(", ") : targetBan.xuids.join(", ");
-        sendMsg(pl, "unban.success", { name: namesStr });
-        csvLog("Unban", pl.realName, `Unbanned ${namesStr}`);
+    sendPagedSimpleForm(admin, {
+        title: tr(admin, "unban.form.title"),
+        content: filtered.length === 0 ? tr(admin, "unban.none") : "",
+        items: filtered.slice().reverse(),
+        pageSize: 12,
+        headerButtons: headerButtons,
+        renderItem: (b, _i, pl) => {
+            let title = (b.names.length > 0 ? b.names.join(", ") : b.xuids.join(", "));
+            let exp = b.expireTime ? fmtTime(b.expireTime) : tr(pl, "general.permanent");
+            return `${title}\n${exp} | ${(b.reason || "").slice(0, 24)}`;
+        },
+        onSelect: (pl, b) => sendBanDetailForm(pl, b.id, (pl2) => sendUnbanForm(pl2, onBack, filterKw)),
+        onBack: onBack || null
+    });
+}
+
+function sendExemptIpAddForm(admin, onBack) {
+    let fm = mc.newCustomForm().setTitle(tr(admin, "ban.exempt.add.title"))
+        .addInput(tr(admin, "ban.exempt.add.input"), tr(admin, "ban.exempt.add.ph"), "");
+    admin.sendForm(fm, (pl, data) => {
+        if (data == null) {
+            sendExemptIpMenu(pl, onBack);
+            return;
+        }
+        let rule = (data[0] || "").trim();
+        let res = addExemptIp(rule, pl.realName);
+        if (res.ok) pl.tell(PREFIX + tr(pl, "ban.exempt.add.ok", { rule: res.rule }));
+        else if (res.reason === "duplicate") pl.tell(PREFIX + tr(pl, "ban.exempt.err.dup"));
+        else pl.tell(PREFIX + tr(pl, "ban.exempt.err.invalid"));
+        sendExemptIpMenu(pl, onBack);
+    });
+}
+
+function sendExemptIpMenu(admin, onBack) {
+    let list = getExemptIps();
+    sendPagedSimpleForm(admin, {
+        title: tr(admin, "ban.exempt.title"),
+        content: tr(admin, "ban.exempt.desc", { count: list.length }),
+        items: list,
+        pageSize: 12,
+        headerButtons: [
+            { text: tr(admin, "ban.exempt.btn.add"), onClick: (pl) => sendExemptIpAddForm(pl, onBack) }
+        ],
+        renderItem: (rule) => rule,
+        onSelect: (pl, rule) => {
+            sendConfirmForm(
+                pl,
+                tr(pl, "ban.exempt.del.confirm_title"),
+                tr(pl, "ban.exempt.del.confirm_desc", { rule: rule }),
+                (pl2) => {
+                    let res = removeExemptIp(rule, pl2.realName);
+                    if (res.ok) pl2.tell(PREFIX + tr(pl2, "ban.exempt.del.ok", { rule: rule }));
+                    else pl2.tell(PREFIX + tr(pl2, "ban.exempt.err.not_found"));
+                    sendExemptIpMenu(pl2, onBack);
+                },
+                (pl2) => sendExemptIpMenu(pl2, onBack)
+            );
+        },
+        onBack: onBack || null
     });
 }
 
@@ -1611,8 +2412,11 @@ function processUnbanStr(admin, targetStr) {
         }
     }
     if (found !== -1) {
+        let targetBan = bans[found];
         bans.splice(found, 1);
         banDb.set("list", bans);
+        whInvalidateCache("bans");
+        appendBanHistory(targetBan.xuids, "UNBAN", admin.realName || "Console", null, targetBan.reason);
         sendMsg(admin.tell ? admin : null, "unban.success", { name: targetStr });
         csvLog("Unban", admin.realName || "Console", `Unbanned ${targetStr}`);
     } else {
@@ -1623,16 +2427,22 @@ function processUnbanStr(admin, targetStr) {
 function registerBanCommands() {
     let cmdBan = mc.newCommand("ban", "封禁玩家", PermType.GameMasters);
     cmdBan.optional("target", ParamType.String);
-    cmdBan.overload(["target"]);
+    cmdBan.optional("days", ParamType.Float);
+    cmdBan.optional("reason", ParamType.RawText);
     cmdBan.overload([]);
+    cmdBan.overload(["target"]);
+    cmdBan.overload(["target", "days"]);
+    cmdBan.overload(["target", "days", "reason"]);
     cmdBan.setCallback((cmd, origin, out, results) => {
+        let days = (results.days !== undefined && results.days > 0) ? results.days : null;
+        let reason = results.reason ? String(results.reason).trim() : "";
         if (!origin.player) {
-            if (results.target) processBan({ realName: "Console" }, results.target, null, null, tr(null, "ban.reason.default"));
+            if (results.target) processBan({ realName: "Console" }, results.target, null, days, reason || tr(null, "ban.reason.default"));
             else out.error(tr(null, "unban.console_err"));
             return;
         }
         if (results.target) {
-            processBan(origin.player, results.target, null, null, tr(origin.player, "ban.reason.default"));
+            processBan(origin.player, results.target, null, days, reason || tr(origin.player, "ban.reason.default"));
         } else {
             sendBanForm(origin.player);
         }
@@ -1656,6 +2466,61 @@ function registerBanCommands() {
         }
     });
     cmdUnban.setup();
+
+    let cmdExempt = mc.newCommand("banexempt", "管理排除 IP (封禁豁免)", PermType.GameMasters);
+    cmdExempt.setEnum("UE_BanExemptAction", ["list", "add", "remove"]);
+    cmdExempt.optional("action", ParamType.Enum, "UE_BanExemptAction", "UE_BanExemptAction", 1);
+    cmdExempt.optional("rule", ParamType.String);
+    cmdExempt.overload([]);
+    cmdExempt.overload(["action"]);
+    cmdExempt.overload(["action", "rule"]);
+    cmdExempt.setCallback((cmd, origin, out, results) => {
+        let action = results.action;
+        let op = origin.player ? origin.player.realName : "Console";
+        if (!action) {
+            if (origin.player) {
+                sendExemptIpMenu(origin.player);
+                return;
+            }
+            action = "list";
+        }
+        if (action === "list") {
+            let list = getExemptIps();
+            let msg = tr(origin.player, "ban.exempt.list.msg", {
+                count: list.length,
+                list: list.length ? list.join(", ") : tr(origin.player, "general.none")
+            });
+            if (origin.player) origin.player.tell(PREFIX + msg);
+            else out.success(msg);
+        } else if (action === "add") {
+            if (!results.rule) {
+                let err = tr(origin.player, "ban.exempt.usage.add");
+                if (origin.player) origin.player.tell(PREFIX + err);
+                else out.error(err);
+                return;
+            }
+            let res = addExemptIp(results.rule, op);
+            let msg = res.ok
+                ? tr(origin.player, "ban.exempt.add.ok", { rule: res.rule })
+                : tr(origin.player, res.reason === "duplicate" ? "ban.exempt.err.dup" : "ban.exempt.err.invalid");
+            if (origin.player) origin.player.tell(PREFIX + msg);
+            else (res.ok ? out.success(msg.replace(/§[0-9a-fk-or]/g, "")) : out.error(msg.replace(/§[0-9a-fk-or]/g, "")));
+        } else if (action === "remove") {
+            if (!results.rule) {
+                let err = tr(origin.player, "ban.exempt.usage.remove");
+                if (origin.player) origin.player.tell(PREFIX + err);
+                else out.error(err);
+                return;
+            }
+            let res = removeExemptIp(results.rule, op);
+            let msg = res.ok
+                ? tr(origin.player, "ban.exempt.del.ok", { rule: res.rule })
+                : tr(origin.player, "ban.exempt.err.not_found");
+            if (origin.player) origin.player.tell(PREFIX + msg);
+            else (res.ok ? out.success(msg.replace(/§[0-9a-fk-or]/g, "")) : out.error(msg.replace(/§[0-9a-fk-or]/g, "")));
+        }
+    });
+    cmdExempt.setup();
 }
 
 function getPubHomes() {
@@ -1796,7 +2661,7 @@ function sendHomeMainForm(pl) {
 
 function sendHomeAddForm(pl) {
     let fm = mc.newCustomForm().setTitle(tr(pl, "home.add.title"));
-    fm.addInput(tr(pl, "home.add.name"), "Name");
+    fm.addInput(tr(pl, "home.add.name"), tr(pl, "home.add.name_ph"));
     pl.sendForm(fm, (player, data) => { if (data != null && (data[0] || "").trim() !== "") processHomeAdd(player, data[0]); });
 }
 
@@ -1805,9 +2670,32 @@ function sendHomeDeleteForm(pl) {
     let names = Object.keys(homes);
     if (names.length === 0) { sendMsg(pl, "home.none"); return; }
 
-    let fm = mc.newSimpleForm().setTitle(tr(pl, "home.delete.title")).setContent("");
-    names.forEach(n => fm.addButton(n));
-    pl.sendForm(fm, (player, id) => { if (id != null) processHomeDelete(player, names[id]); });
+    sendPagedSimpleForm(pl, {
+        title: tr(pl, "home.delete.title"),
+        content: tr(pl, "home.delete.desc"),
+        items: names,
+        pageSize: 15,
+        renderItem: (n, _i, curPl) => {
+            let h = homes[n];
+            return tr(curPl, "home.go.btn", {
+                name: n,
+                dim: getDimName(curPl, h.dimid),
+                x: Math.floor(h.x),
+                y: Math.floor(h.y),
+                z: Math.floor(h.z)
+            });
+        },
+        onSelect: (player, name) => {
+            sendConfirmForm(
+                player,
+                tr(player, "home.delete.confirm_title"),
+                tr(player, "home.delete.confirm_desc", { name: name }),
+                (pl2) => processHomeDelete(pl2, name),
+                (pl2) => sendHomeDeleteForm(pl2)
+            );
+        },
+        onBack: (player) => sendHomeMainForm(player)
+    });
 }
 
 function sendHomeGoForm(pl) {
@@ -1815,9 +2703,27 @@ function sendHomeGoForm(pl) {
     let names = Object.keys(homes);
     if (names.length === 0) { sendMsg(pl, "home.none"); return; }
 
-    let fm = mc.newSimpleForm().setTitle(tr(pl, "home.go.title")).setContent("");
-    names.forEach(n => fm.addButton(n));
-    pl.sendForm(fm, (player, id) => { if (id != null) processHomeGo(player, names[id]); });
+    let cost = Math.floor(Formulas.homeGoCost(Util.getCount("homeGoCounts", pl.xuid)));
+    if (isNaN(cost) || cost < 0) cost = 0;
+
+    sendPagedSimpleForm(pl, {
+        title: tr(pl, "home.go.title"),
+        content: tr(pl, "home.go.desc", { cost: cost }),
+        items: names,
+        pageSize: 15,
+        renderItem: (n, _i, curPl) => {
+            let h = homes[n];
+            return tr(curPl, "home.go.btn", {
+                name: n,
+                dim: getDimName(curPl, h.dimid),
+                x: Math.floor(h.x),
+                y: Math.floor(h.y),
+                z: Math.floor(h.z)
+            });
+        },
+        onSelect: (player, name) => processHomeGo(player, name),
+        onBack: (player) => sendHomeMainForm(player)
+    });
 }
 
 function sendHomePublishMainForm(pl) {
@@ -1893,23 +2799,34 @@ function sendHomePublishRemoveForm(pl) {
 
     if (myPubs.length === 0) { sendMsg(pl, "home.pub.remove.none"); return; }
 
-    let fm = mc.newSimpleForm().setTitle(tr(pl, "home.pub.remove.title")).setContent(tr(pl, "home.pub.remove.desc"));
-    myPubs.forEach(p => {
-        let remainingDays = Math.max(0, (p.expireTime - Date.now()) / 86400000).toFixed(1);
-        fm.addButton(p.name + "\n剩余: " + remainingDays + " 天");
-    });
-
-    pl.sendForm(fm, (player, id) => {
-        if (id == null) return;
-        let selected = myPubs[id];
-        let pData = getPubHomes();
-        let pubId = selected.publisherXuid + "_" + selected.name;
-        if (pData[pubId]) {
-            delete pData[pubId];
-            savePubHomes(pData);
-            sendMsg(player, "home.pub.remove.success", { name: selected.name });
-            csvLog("Home", player.realName, "Removed public home " + selected.name);
-        }
+    sendPagedSimpleForm(pl, {
+        title: tr(pl, "home.pub.remove.title"),
+        content: tr(pl, "home.pub.remove.desc"),
+        items: myPubs,
+        pageSize: 15,
+        renderItem: (p, _i, curPl) => {
+            let remainingDays = Math.max(0, (p.expireTime - Date.now()) / 86400000).toFixed(1);
+            return tr(curPl, "home.pub.remove.btn", { name: p.name, days: remainingDays });
+        },
+        onSelect: (player, selected) => {
+            sendConfirmForm(
+                player,
+                tr(player, "home.pub.remove.confirm_title"),
+                tr(player, "home.pub.remove.confirm_desc", { name: selected.name }),
+                (pl2) => {
+                    let pData = getPubHomes();
+                    let pubId = selected.publisherXuid + "_" + selected.name;
+                    if (pData[pubId]) {
+                        delete pData[pubId];
+                        savePubHomes(pData);
+                        sendMsg(pl2, "home.pub.remove.success", { name: selected.name });
+                        csvLog("Home", pl2.realName, "Removed public home " + selected.name);
+                    }
+                },
+                (pl2) => sendHomePublishRemoveForm(pl2)
+            );
+        },
+        onBack: (player) => sendHomePublishMainForm(player)
     });
 }
 
@@ -1918,24 +2835,41 @@ function sendPubHomeListForm(pl) {
     let keys = Object.keys(pubHomes);
     if (keys.length === 0) { sendMsg(pl, "home.pub.list.none"); return; }
 
+    let now = Date.now();
     let list = keys.map(k => pubHomes[k]);
-    let fm = mc.newSimpleForm().setTitle(tr(pl, "home.pub.list.title")).setContent(tr(pl, "home.pub.list.desc"));
-    list.forEach(p => fm.addButton(`[${p.publisherName}] ${p.name}`));
+    let cost = Math.floor(Formulas.homeGoCost(Util.getCount("homeGoCounts", pl.xuid)));
+    if (isNaN(cost) || cost < 0) cost = 0;
 
-    pl.sendForm(fm, (player, id) => {
-        if (id == null) return;
-        let selected = list[id];
-        let count = Util.getCount("homeGoCounts", player.xuid);
-        let cost = Math.floor(Formulas.homeGoCost(count));
-        if (isNaN(cost) || cost < 0) cost = 0;
+    sendPagedSimpleForm(pl, {
+        title: tr(pl, "home.pub.list.title"),
+        content: tr(pl, "home.pub.list.desc_v2", { count: list.length, cost: cost }),
+        items: list,
+        pageSize: 15,
+        renderItem: (p, _i, curPl) => {
+            let days = p.expireTime ? Math.max(0, Math.ceil((p.expireTime - now) / 86400000)) : "-";
+            return tr(curPl, "home.pub.list.btn", {
+                publisher: p.publisherName,
+                name: p.name,
+                dim: getDimName(curPl, p.dimid),
+                x: Math.floor(p.x),
+                y: Math.floor(p.y),
+                z: Math.floor(p.z),
+                days: days
+            });
+        },
+        onSelect: (player, selected) => {
+            let count = Util.getCount("homeGoCounts", player.xuid);
+            let curCost = Math.floor(Formulas.homeGoCost(count));
+            if (isNaN(curCost) || curCost < 0) curCost = 0;
 
-        if (Eco.get(player) < cost) { sendMsg(player, "home.go.nomoney", { cost: cost }); return; }
-        if (!Eco.reduce(player, cost)) { sendMsg(player, "error.deduct"); return; }
+            if (Eco.get(player) < curCost) { sendMsg(player, "home.go.nomoney", { cost: curCost }); return; }
+            if (!Eco.reduce(player, curCost)) { sendMsg(player, "error.deduct"); return; }
 
-        Util.addCount("homeGoCounts", player.xuid);
-        player.teleport(selected.x, selected.y, selected.z, selected.dimid);
-        sendMsg(player, "home.go.success", { name: selected.name, cost: cost });
-        csvLog("Home", player.realName, "Went to public home " + selected.name);
+            Util.addCount("homeGoCounts", player.xuid);
+            player.teleport(selected.x, selected.y, selected.z, selected.dimid);
+            sendMsg(player, "home.go.success", { name: selected.name, cost: curCost });
+            csvLog("Home", player.realName, "Went to public home " + selected.name);
+        }
     });
 }
 
@@ -1945,18 +2879,29 @@ function sendPubHomeAdminForm(pl) {
     if (keys.length === 0) { sendMsg(pl, "home.pub.list.none"); return; }
 
     let list = keys.map(k => ({ id: k, data: pubHomes[k] }));
-    let fm = mc.newSimpleForm().setTitle(tr(pl, "home.pub.admin.title")).setContent(tr(pl, "home.pub.admin.desc"));
-    list.forEach(p => fm.addButton(`[${p.data.publisherName}] ${p.data.name}`));
-
-    pl.sendForm(fm, (player, id) => {
-        if (id == null) return;
-        let selected = list[id];
-        let pData = getPubHomes();
-        if (pData[selected.id]) {
-            delete pData[selected.id];
-            savePubHomes(pData);
-            sendMsg(player, "home.pub.admin.removed", { name: selected.data.name });
-            csvLog("Admin", player.realName, "Force removed public home " + selected.data.name);
+    sendPagedSimpleForm(pl, {
+        title: tr(pl, "home.pub.admin.title"),
+        content: tr(pl, "home.pub.admin.desc"),
+        items: list,
+        pageSize: 15,
+        renderItem: (p, _i, curPl) => `[${p.data.publisherName}] ${p.data.name}\n[${getDimName(curPl, p.data.dimid)}] ${Math.floor(p.data.x)}, ${Math.floor(p.data.y)}, ${Math.floor(p.data.z)}`,
+        onSelect: (player, selected) => {
+            sendConfirmForm(
+                player,
+                tr(player, "home.pub.admin.confirm_title"),
+                tr(player, "home.pub.admin.confirm_desc", { publisher: selected.data.publisherName, name: selected.data.name }),
+                (pl2) => {
+                    let pData = getPubHomes();
+                    if (pData[selected.id]) {
+                        delete pData[selected.id];
+                        savePubHomes(pData);
+                        sendMsg(pl2, "home.pub.admin.removed", { name: selected.data.name });
+                        csvLog("Admin", pl2.realName, "Force removed public home " + selected.data.name);
+                    }
+                    sendPubHomeAdminForm(pl2);
+                },
+                (pl2) => sendPubHomeAdminForm(pl2)
+            );
         }
     });
 }
@@ -2006,7 +2951,7 @@ function sendBackForm(pl, records) {
         let cost = Math.floor(Formulas.backCost(count, idx + 1));
         if (isNaN(cost) || cost < 0) cost = 0;
         fm.addButton(tr(pl, "back.btn", {
-            time: r.time, dim: tr(pl, "back.dim_" + r.dimid) || "Unknown",
+            time: r.time, dim: getDimName(pl, r.dimid),
             x: Math.floor(r.x), y: Math.floor(r.y), z: Math.floor(r.z), cost: cost
         }));
     });
@@ -2096,9 +3041,9 @@ function addWarpForm(player, isCurrent) {
     fm.addInput(tr(player, "warp.add.name"), "", "");
     if (!isCurrent) {
         fm.addInput("X", "", "0").addInput("Y", "", "100").addInput("Z", "", "0");
-        fm.addDropdown(tr(player, "warp.add.dim"), ["主世界", "下界", "末地"], 0);
+        fm.addDropdown(tr(player, "warp.add.dim"), [tr(player, "back.dim_0"), tr(player, "back.dim_1"), tr(player, "back.dim_2")], 0);
     }
-    fm.addInput(tr(player, "warp.add.icon"), "textures/... (留空为无)", "");
+    fm.addInput(tr(player, "warp.add.icon"), tr(player, "warp.add.icon_ph"), "");
 
     player.sendForm(fm, (pl, data) => {
         if (data == null) return;
@@ -2126,14 +3071,36 @@ function deleteWarpSelectForm(player) {
     let warps = getWarpsObj(), names = Object.keys(warps);
     if (names.length === 0) { sendMsg(player, "warp.none"); return; }
 
-    let fm = mc.newSimpleForm().setTitle(tr(player, "warp.del.title")).setContent(tr(player, "warp.del.content"));
-    names.forEach(n => fm.addButton(n));
-    player.sendForm(fm, (pl, id) => {
-        if (id != null) {
-            warpDb.delete(names[id]);
-            sendMsg(pl, "warp.del.success", { name: names[id] });
-            csvLog("Warp", pl.realName, "Deleted warp " + names[id]);
-        }
+    sendPagedSimpleForm(player, {
+        title: tr(player, "warp.del.title"),
+        content: tr(player, "warp.del.content"),
+        items: names,
+        pageSize: 15,
+        renderItem: (n, _i, curPl) => {
+            let w = warps[n];
+            return tr(curPl, "warp.btn", {
+                name: n,
+                dim: getDimName(curPl, w.dimid),
+                x: Math.floor(w.x),
+                y: Math.floor(w.y),
+                z: Math.floor(w.z)
+            });
+        },
+        onSelect: (pl, name) => {
+            sendConfirmForm(
+                pl,
+                tr(pl, "warp.del.confirm_title"),
+                tr(pl, "warp.del.confirm_desc", { name: name }),
+                (pl2) => {
+                    warpDb.delete(name);
+                    sendMsg(pl2, "warp.del.success", { name: name });
+                    csvLog("Warp", pl2.realName, "Deleted warp " + name);
+                    deleteWarpSelectForm(pl2);
+                },
+                (pl2) => deleteWarpSelectForm(pl2)
+            );
+        },
+        onBack: (pl) => sendWarpSetMenu(pl)
     });
 }
 
@@ -2150,8 +3117,8 @@ function editWarpSelectForm(player) {
         let cfm = mc.newCustomForm().setTitle(tr(player, "warp.edit.title"))
             .addInput(tr(player, "warp.add.name"), "", tName)
             .addInput("X", "", wData.x.toString()).addInput("Y", "", wData.y.toString()).addInput("Z", "", wData.z.toString())
-            .addDropdown(tr(player, "warp.add.dim"), ["主世界", "下界", "末地"], wData.dimid)
-            .addInput(tr(player, "warp.add.icon"), "textures/... (留空为无)", wData.icon || "");
+            .addDropdown(tr(player, "warp.add.dim"), [tr(player, "back.dim_0"), tr(player, "back.dim_1"), tr(player, "back.dim_2")], wData.dimid)
+            .addInput(tr(player, "warp.add.icon"), tr(player, "warp.add.icon_ph"), wData.icon || "");
 
         pl.sendForm(cfm, (pl2, data) => {
             if (data == null) return;
@@ -2169,12 +3136,26 @@ function sendWarpForm(player) {
     let warps = getWarpsObj(), names = Object.keys(warps);
     if (names.length === 0) { sendMsg(player, "warp.none"); return; }
 
-    let fm = mc.newSimpleForm().setTitle(tr(player, "warp.title"));
-    names.forEach(n => { let i = warps[n].icon; (i && i !== "") ? fm.addButton(n, i) : fm.addButton(n); });
+    let cost = Math.floor(Formulas.warpCost(Util.getCount("warpCounts", player.xuid)));
+    if (isNaN(cost) || cost < 0) cost = 0;
 
-    player.sendForm(fm, (pl, id) => {
-        if (id == null) return;
-        processWarpGo(pl, names[id]);
+    sendPagedSimpleForm(player, {
+        title: tr(player, "warp.title"),
+        content: tr(player, "warp.desc", { cost: cost }),
+        items: names,
+        pageSize: 15,
+        renderItem: (n, _i, curPl) => {
+            let w = warps[n];
+            let text = tr(curPl, "warp.btn", {
+                name: n,
+                dim: getDimName(curPl, w.dimid),
+                x: Math.floor(w.x),
+                y: Math.floor(w.y),
+                z: Math.floor(w.z)
+            });
+            return (w.icon && w.icon !== "") ? { text: text, image: w.icon } : text;
+        },
+        onSelect: (pl, name) => processWarpGo(pl, name)
     });
 }
 
@@ -2332,6 +3313,13 @@ function sendTpaConfirmForm(sender, targetXuid, targetName, type, cost) {
             tr(targetPlayer, "tpa.receive.msg2") +
             tr(targetPlayer, "tpa.receive.footer")
         );
+        if (config.get("tpa").toastNotify !== false) {
+            let typeLabel = tr(targetPlayer, type === 0 ? "tpa.receive.type.tpa" : "tpa.receive.type.tpahere");
+            targetPlayer.sendToast(
+                tr(targetPlayer, "tpa.toast.title"),
+                tr(targetPlayer, "tpa.toast.body", { name: pl.realName, type: typeLabel })
+            );
+        }
     });
 }
 
@@ -2448,18 +3436,9 @@ function sendTransferForm(player) {
             let minLen = config.get("playerDatabase").queryMinLength || 3;
             if (searchName.length < minLen) { pl.tell(PREFIX + tr(pl, "eco.transfer.search_tooshort", { min: minLen })); return; }
 
-            let keys = pdbKV.listKey();
-            let matches = [];
-            let lowerQ = searchName.toLowerCase();
-            for (let k of keys) {
-                let raw = pdbKV.get(k);
-                if (raw) {
-                    let d = JSON.parse(raw);
-                    if (d.name.toLowerCase().includes(lowerQ) || (d.historyname && d.historyname.some(n => n.toLowerCase().includes(lowerQ)))) {
-                        if (k !== pl.xuid) matches.push({ xuid: k, data: d });
-                    }
-                }
-            }
+            let matches = PdbIndex.search(searchName, "name")
+                .filter(e => e.xuid !== pl.xuid)
+                .map(e => ({ xuid: e.xuid, data: e }));
 
             if (matches.length === 0) { pl.tell(PREFIX + tr(pl, "eco.transfer.search_none")); return; }
             if (matches.length === 1) {
@@ -2478,7 +3457,7 @@ function sendTransferForm(player) {
 function sendTransferSelectMatchForm(player, matches, amount, totalCost, tax, note) {
     let fm = mc.newSimpleForm().setTitle(tr(player, "eco.transfer.select.title")).setContent(tr(player, "eco.transfer.select.desc"));
     matches.forEach(m => {
-        let lastOn = m.data.lastOnlineTime ? new Date(m.data.lastOnlineTime).toLocaleString() : tr(player, "general.unknown");
+        let lastOn = m.data.lastOnlineTime ? fmtTime(m.data.lastOnlineTime) : tr(player, "general.unknown");
         fm.addButton(`${m.data.name}\n${tr(player, "eco.transfer.last_online", { time: lastOn })}`);
     });
     player.sendForm(fm, (pl, id) => {
@@ -2564,7 +3543,6 @@ function registerLangCommands() {
     });
     cmdLang.setup();
 }
-
 
 function setupDynamicCmd(cmdName, cmdData) {
     let dynCmd = mc.newCommand(cmdName, cmdData.desc || "自定义映射命令", PermType.Any);
@@ -2744,68 +3722,151 @@ function sendCusCmdDeleteForm(player) {
     });
 }
 
+function enterSpectate(admin, targetPlayer) {
+    if (!spectateBackup[admin.xuid]) {
+        let pos = admin.pos;
+        spectateBackup[admin.xuid] = {
+            x: pos.x,
+            y: pos.y,
+            z: pos.z,
+            dimid: pos.dimid,
+            gameMode: admin.gameMode
+        };
+    }
+    admin.setGameMode(6);
+    admin.teleport(targetPlayer.pos.x, targetPlayer.pos.y, targetPlayer.pos.z, targetPlayer.pos.dimid);
+    admin.tell(PREFIX + tr(admin, "pm.success.look", { name: targetPlayer.realName }));
+    csvLog("PM_Look", admin.realName, `Spectated ${targetPlayer.realName}`);
+}
+
+function exitSpectate(admin) {
+    let bk = spectateBackup[admin.xuid];
+    if (!bk) {
+        admin.tell(PREFIX + tr(admin, "pm.err.not_looking"));
+        return;
+    }
+    admin.setGameMode(bk.gameMode);
+    admin.teleport(bk.x, bk.y, bk.z, bk.dimid);
+    delete spectateBackup[admin.xuid];
+    admin.tell(PREFIX + tr(admin, "pm.success.unlook", { mode: getGameModeName(admin, bk.gameMode) }));
+    csvLog("PM_Unlook", admin.realName, `Exited spectate to ${bk.dimid}:${Math.floor(bk.x)},${Math.floor(bk.y)},${Math.floor(bk.z)}`);
+}
+
 function registerPlayerManageCommands() {
     let cmdPM = mc.newCommand("playermanage", "Player Management System", PermType.GameMasters);
-    cmdPM.setEnum("UE_PMAction", ["look", "talkas", "cmdas", "money", "status", "crash"]);
+    cmdPM.setAlias("pmanage");
+    cmdPM.setEnum("UE_PMSelfAction", ["unlook"]);
+    cmdPM.setEnum("UE_PMAction", ["look", "tp", "tphere", "talkas", "cmdas", "money", "gm", "heal", "status", "crash"]);
+    cmdPM.optional("selfAction", ParamType.Enum, "UE_PMSelfAction", "UE_PMSelfAction", 1);
     cmdPM.optional("target", ParamType.Player);
     cmdPM.optional("action", ParamType.Enum, "UE_PMAction", "UE_PMAction", 1);
     cmdPM.optional("content", ParamType.RawText);
     cmdPM.overload([]);
+    cmdPM.overload(["selfAction"]);
     cmdPM.overload(["target"]);
     cmdPM.overload(["target", "action"]);
     cmdPM.overload(["target", "action", "content"]);
 
     cmdPM.setCallback((cmd, origin, out, results) => {
-        if (!origin.player) return;
         let admin = origin.player;
+        let opName = admin ? admin.realName : "Console";
+
+        if (results.selfAction === "unlook") {
+            if (!admin) { out.error(tr(null, "error.player_only")); return; }
+            exitSpectate(admin);
+            return;
+        }
 
         if (!results.target) {
+            if (!admin) { out.error(tr(null, "error.player_only")); return; }
             sendPMMainMenu(admin);
             return;
         }
         if (results.target.length === 0) {
-            admin.tell(tr(admin, "pm.err.not_found"));
+            if (admin) admin.tell(PREFIX + tr(admin, "pm.err.not_found"));
+            else out.error(tr(null, "pm.err.not_found").replace(/§[0-9a-fk-or]/g, ""));
             return;
         }
         let targetPlayer = results.target[0];
 
         if (!results.action) {
+            if (!admin) { out.error(tr(null, "error.player_only")); return; }
             sendPMTargetMenu(admin, targetPlayer.xuid);
             return;
         }
 
         let action = results.action.toLowerCase();
         let content = results.content || "";
+        let reply = (msg) => {
+            if (admin) admin.tell(PREFIX + msg);
+            else out.success(msg.replace(/§[0-9a-fk-or]/g, ""));
+        };
 
         switch (action) {
             case "look":
-                admin.setGameMode(6);
+                if (!admin) { out.error(tr(null, "error.player_only")); return; }
+                enterSpectate(admin, targetPlayer);
+                break;
+            case "tp":
+                if (!admin) { out.error(tr(null, "error.player_only")); return; }
                 admin.teleport(targetPlayer.pos.x, targetPlayer.pos.y, targetPlayer.pos.z, targetPlayer.pos.dimid);
-                admin.tell(tr(admin, "pm.success.look", { name: targetPlayer.realName }));
+                reply(tr(admin, "pm.success.tp", { name: targetPlayer.realName }));
+                csvLog("PM_Tp", opName, `Teleported to ${targetPlayer.realName}`);
+                break;
+            case "tphere":
+                if (!admin) { out.error(tr(null, "error.player_only")); return; }
+                targetPlayer.teleport(admin.pos.x, admin.pos.y, admin.pos.z, admin.pos.dimid);
+                reply(tr(admin, "pm.success.tphere", { name: targetPlayer.realName }));
+                csvLog("PM_TpHere", opName, `Teleported ${targetPlayer.realName} to admin`);
                 break;
             case "talkas":
-                if (content !== "") targetPlayer.talkAs(content);
-                break;
-            case "cmdas":
-                if (content !== "") targetPlayer.runcmd(content.startsWith("/") ? content.substring(1) : content);
-                break;
-            case "money":
-                let amt = parseInt(content);
-                if (!isNaN(amt)) {
-                    let current = Eco.get(targetPlayer);
-                    Eco.set(targetPlayer, current + amt);
-                    admin.tell(tr(admin, "pm.success.money", { amount: amt }));
+                if (content !== "") {
+                    targetPlayer.talkAs(content);
+                    csvLog("PM_TalkAs", opName, `${targetPlayer.realName}: ${content}`);
                 }
                 break;
+            case "cmdas":
+                if (content !== "") {
+                    let runStr = content.startsWith("/") ? content.substring(1) : content;
+                    targetPlayer.runcmd(runStr);
+                    csvLog("PM_CmdAs", opName, `${targetPlayer.realName}: /${runStr}`);
+                }
+                break;
+            case "money":
+                let amt = parseInt(content, 10);
+                if (!isNaN(amt) && amt !== 0) {
+                    let current = Eco.get(targetPlayer);
+                    Eco.set(targetPlayer, current + amt);
+                    reply(tr(admin, "pm.success.money", { amount: amt }));
+                    csvLog("PM_Money", opName, `Adjusted ${targetPlayer.realName} by ${amt}`);
+                }
+                break;
+            case "gm":
+                let gm = parseInt(content, 10);
+                if ([0, 1, 2, 6].includes(gm)) {
+                    targetPlayer.setGameMode(gm);
+                    let gmName = getGameModeName(admin, gm);
+                    reply(tr(admin, "pm.success.gm", { name: targetPlayer.realName, mode: gmName }));
+                    csvLog("PM_GameMode", opName, `Set ${targetPlayer.realName} gamemode to ${gm}`);
+                }
+                break;
+            case "heal":
+                targetPlayer.setHealth(targetPlayer.maxHealth);
+                targetPlayer.setHungry(20);
+                reply(tr(admin, "pm.success.heal", { name: targetPlayer.realName }));
+                csvLog("PM_Heal", opName, `Healed ${targetPlayer.realName}`);
+                break;
             case "status":
+                if (!admin) { out.error(tr(null, "error.player_only")); return; }
                 sendPMStatusMenu(admin, targetPlayer.xuid);
                 break;
             case "crash":
                 targetPlayer.crash();
-                admin.tell(tr(admin, "pm.success.crash"));
+                reply(tr(admin, "pm.success.crash"));
+                csvLog("PM_Crash", opName, `Crashed ${targetPlayer.realName}`);
                 break;
             default:
-                admin.tell(tr(admin, "pm.err.unknown_action"));
+                reply(tr(admin, "pm.err.unknown_action"));
                 break;
         }
     });
@@ -2813,127 +3874,636 @@ function registerPlayerManageCommands() {
 }
 
 function sendPMMainMenu(admin) {
-    let players = mc.getOnlinePlayers().filter(p => !p.isSimulatedPlayer());
-    if (players.length === 0) { admin.tell(tr(admin, "pm.err.no_online")); return; }
-    
-    let pList = players.map(p => ({ xuid: p.xuid, name: p.realName }));
-    let fm = mc.newSimpleForm().setTitle("PlayerManage").setContent(tr(admin, "pm.main.desc"));
-    pList.forEach(p => fm.addButton(p.name));
-    
+    let onlinePlayers = mc.getOnlinePlayers().filter(p => !p.isSimulatedPlayer());
+    let now = Date.now();
+    let activeBansCount = (banDb.get("list") || []).filter(b => !b.expireTime || b.expireTime >= now).length;
+    let spectateTip = spectateBackup[admin.xuid] ? tr(admin, "pm.main.spectate_tip") : "";
+    let desc = tr(admin, "pm.main.overview", {
+        online: onlinePlayers.length,
+        total: PdbIndex.entries.size,
+        bans: activeBansCount,
+        exempts: getExemptIps().length,
+        spectateTip: spectateTip
+    });
+
+    let pdbEnabled = !!(config.get("playerDatabase") && config.get("playerDatabase").enabled);
+    let fm = mc.newSimpleForm().setTitle(tr(admin, "pm.main.title")).setContent(desc);
+    let actions = [];
+
+    if (spectateBackup[admin.xuid]) {
+        fm.addButton(tr(admin, "pm.main.btn.unlook"));
+        actions.push((pl) => { exitSpectate(pl); sendPMMainMenu(pl); });
+    }
+    fm.addButton(tr(admin, "pm.main.btn.online", { count: onlinePlayers.length }));
+    actions.push((pl) => sendPMOnlineListMenu(pl, (pl2) => sendPMMainMenu(pl2)));
+
+    if (pdbEnabled) {
+        fm.addButton(tr(admin, "pm.main.btn.search"));
+        actions.push((pl) => sendPDBSearchForm(pl, (pl2) => sendPMMainMenu(pl2)));
+    }
+
+    fm.addButton(tr(admin, "pm.main.btn.bans"));
+    actions.push((pl) => sendUnbanForm(pl, (pl2) => sendPMMainMenu(pl2)));
+
+    fm.addButton(tr(admin, "pm.main.btn.exempt"));
+    actions.push((pl) => sendExemptIpMenu(pl, (pl2) => sendPMMainMenu(pl2)));
+
+    if (pdbEnabled) {
+        fm.addButton(tr(admin, "pm.main.btn.pdb"));
+        actions.push((pl) => sendPDBMenu(pl, (pl2) => sendPMMainMenu(pl2)));
+    }
+
     admin.sendForm(fm, (pl, id) => {
-        if (id != null) sendPMTargetMenu(pl, pList[id].xuid);
+        if (id != null && actions[id]) actions[id](pl);
     });
 }
 
-function sendPMTargetMenu(admin, targetXuid) {
+function sendPMOnlineListMenu(admin, onBack) {
+    let players = mc.getOnlinePlayers().filter(p => !p.isSimulatedPlayer());
+    if (players.length === 0) {
+        admin.tell(PREFIX + tr(admin, "pm.err.no_online"));
+        if (onBack) onBack(admin);
+        return;
+    }
+
+    let banLookup = buildActiveBanLookup();
+    let pList = players.map(p => {
+        let dv = p.getDevice();
+        let activeBan = banLookup.find(p.xuid, p.realName);
+        return {
+            xuid: p.xuid,
+            name: p.realName,
+            dim: getDimName(admin, p.pos.dimid),
+            ping: dv ? dv.avgPing : "-",
+            bal: Eco.get(p),
+            banTag: activeBan ? (" §c[" + tr(admin, "general.banned") + "]") : ""
+        };
+    });
+
+    sendPagedSimpleForm(admin, {
+        title: tr(admin, "pm.online.title"),
+        content: tr(admin, "pm.main.desc"),
+        items: pList,
+        pageSize: 15,
+        renderItem: (item, _i, pl) => tr(pl, "pm.online.btn", item),
+        onSelect: (pl, item) => sendPMTargetMenu(pl, item.xuid, (pl2) => sendPMOnlineListMenu(pl2, onBack)),
+        onBack: onBack || null
+    });
+}
+
+function sendPMTeleportMenu(admin, targetXuid, onBack) {
+    let targetPlayer = mc.getPlayer(targetXuid);
+    if (!targetPlayer) {
+        admin.tell(PREFIX + tr(admin, "pm.err.offline"));
+        if (onBack) onBack(admin);
+        return;
+    }
+    let fm = mc.newSimpleForm()
+        .setTitle(tr(admin, "pm.tp.title", { name: targetPlayer.realName }))
+        .addButton(tr(admin, "pm.tp.btn.to"))
+        .addButton(tr(admin, "pm.tp.btn.here"))
+        .addButton(tr(admin, "general.back"));
+    admin.sendForm(fm, (pl, id) => {
+        if (id == null || id === 2) {
+            if (onBack) onBack(pl);
+            return;
+        }
+        let fresh = mc.getPlayer(targetXuid);
+        if (!fresh) {
+            pl.tell(PREFIX + tr(pl, "pm.err.offline"));
+            if (onBack) onBack(pl);
+            return;
+        }
+        if (id === 0) {
+            pl.teleport(fresh.pos.x, fresh.pos.y, fresh.pos.z, fresh.pos.dimid);
+            pl.tell(PREFIX + tr(pl, "pm.success.tp", { name: fresh.realName }));
+            csvLog("PM_Tp", pl.realName, `Teleported to ${fresh.realName}`);
+        } else if (id === 1) {
+            fresh.teleport(pl.pos.x, pl.pos.y, pl.pos.z, pl.pos.dimid);
+            pl.tell(PREFIX + tr(pl, "pm.success.tphere", { name: fresh.realName }));
+            csvLog("PM_TpHere", pl.realName, `Teleported ${fresh.realName} to admin`);
+        }
+        if (onBack) onBack(pl);
+    });
+}
+
+function sendPMGameModeMenu(admin, targetXuid, onBack) {
+    let targetPlayer = mc.getPlayer(targetXuid);
+    if (!targetPlayer) {
+        admin.tell(PREFIX + tr(admin, "pm.err.offline"));
+        if (onBack) onBack(admin);
+        return;
+    }
+    let fm = mc.newSimpleForm()
+        .setTitle(tr(admin, "pm.gm.title", { name: targetPlayer.realName }))
+        .addButton(tr(admin, "pm.gm.btn.0"))
+        .addButton(tr(admin, "pm.gm.btn.1"))
+        .addButton(tr(admin, "pm.gm.btn.2"))
+        .addButton(tr(admin, "pm.gm.btn.6"))
+        .addButton(tr(admin, "pm.gm.btn.heal"))
+        .addButton(tr(admin, "general.back"));
+    let modes = [0, 1, 2, 6];
+    admin.sendForm(fm, (pl, id) => {
+        if (id == null || id === 5) {
+            if (onBack) onBack(pl);
+            return;
+        }
+        let fresh = mc.getPlayer(targetXuid);
+        if (!fresh) {
+            pl.tell(PREFIX + tr(pl, "pm.err.offline"));
+            if (onBack) onBack(pl);
+            return;
+        }
+        if (id >= 0 && id <= 3) {
+            let gm = modes[id];
+            fresh.setGameMode(gm);
+            pl.tell(PREFIX + tr(pl, "pm.success.gm", { name: fresh.realName, mode: getGameModeName(pl, gm) }));
+            csvLog("PM_GameMode", pl.realName, `Set ${fresh.realName} gamemode to ${gm}`);
+        } else if (id === 4) {
+            fresh.setHealth(fresh.maxHealth);
+            fresh.setHungry(20);
+            pl.tell(PREFIX + tr(pl, "pm.success.heal", { name: fresh.realName }));
+            csvLog("PM_Heal", pl.realName, `Healed ${fresh.realName}`);
+        }
+        sendPMGameModeMenu(pl, targetXuid, onBack);
+    });
+}
+
+function sendPMPuppetMenu(admin, targetXuid, onBack) {
+    let targetPlayer = mc.getPlayer(targetXuid);
+    if (!targetPlayer) {
+        admin.tell(PREFIX + tr(admin, "pm.err.offline"));
+        if (onBack) onBack(admin);
+        return;
+    }
+    let fm = mc.newSimpleForm()
+        .setTitle(tr(admin, "pm.puppet.title", { name: targetPlayer.realName }))
+        .addButton(tr(admin, "pm.target.btn.talk"))
+        .addButton(tr(admin, "pm.target.btn.cmd"))
+        .addButton(tr(admin, "general.back"));
+    admin.sendForm(fm, (pl, id) => {
+        if (id == null || id === 2) {
+            if (onBack) onBack(pl);
+            return;
+        }
+        if (id === 0) {
+            let fm1 = mc.newCustomForm().setTitle(tr(pl, "pm.talk.title")).addInput(tr(pl, "pm.talk.input"), "");
+            pl.sendForm(fm1, (pl2, data) => {
+                let t = mc.getPlayer(targetXuid);
+                if (!t) { pl2.tell(PREFIX + tr(pl2, "pm.err.offline")); if (onBack) onBack(pl2); return; }
+                if (data && (data[0] || "") !== "") {
+                    t.talkAs(data[0]);
+                    csvLog("PM_TalkAs", pl2.realName, `${t.realName}: ${data[0]}`);
+                }
+                sendPMPuppetMenu(pl2, targetXuid, onBack);
+            });
+        } else if (id === 1) {
+            let fm2 = mc.newCustomForm().setTitle(tr(pl, "pm.cmd.title")).addInput(tr(pl, "pm.cmd.input"), "");
+            pl.sendForm(fm2, (pl2, data) => {
+                let t = mc.getPlayer(targetXuid);
+                if (!t) { pl2.tell(PREFIX + tr(pl2, "pm.err.offline")); if (onBack) onBack(pl2); return; }
+                if (data && (data[0] || "") !== "") {
+                    let runStr = data[0].startsWith("/") ? data[0].substring(1) : data[0];
+                    t.runcmd(runStr);
+                    csvLog("PM_CmdAs", pl2.realName, `${t.realName}: /${runStr}`);
+                }
+                sendPMPuppetMenu(pl2, targetXuid, onBack);
+            });
+        }
+    });
+}
+
+function sendPMHomesMenu(admin, targetXuid, targetName, onBack) {
+    let homes = homeDb.get(targetXuid) || {};
+    let names = Object.keys(homes);
+    if (names.length === 0) {
+        admin.tell(PREFIX + tr(admin, "pm.homes.empty"));
+        if (onBack) onBack(admin);
+        return;
+    }
+    let pubHomes = getPubHomes();
+    sendPagedSimpleForm(admin, {
+        title: tr(admin, "pm.homes.title", { name: targetName }),
+        items: names,
+        pageSize: 15,
+        renderItem: (homeName, _i, pl) => {
+            let h = homes[homeName];
+            let pubTag = pubHomes[targetXuid + "_" + homeName] ? tr(pl, "pm.homes.pub_tag") : "";
+            return tr(pl, "pm.homes.btn", {
+                homeName: homeName,
+                pubTag: pubTag,
+                dim: getDimName(pl, h.dimid),
+                x: Math.floor(h.x),
+                y: Math.floor(h.y),
+                z: Math.floor(h.z)
+            });
+        },
+        onSelect: (pl, homeName) => {
+            let liveHomes = homeDb.get(targetXuid) || {};
+            let h = liveHomes[homeName];
+            if (!h) {
+                pl.tell(PREFIX + tr(pl, "home.not_found", { name: homeName }));
+                sendPMHomesMenu(pl, targetXuid, targetName, onBack);
+                return;
+            }
+            let livePub = getPubHomes();
+            let pubRec = livePub[targetXuid + "_" + homeName];
+            let pubStr = pubRec ? (tr(pl, "pm.homes.pub_tag").trim() + " (" + fmtTime(pubRec.expireTime) + ")") : tr(pl, "general.none");
+            let fm = mc.newSimpleForm()
+                .setTitle(tr(pl, "pm.homes.detail_title", { name: targetName, home: homeName }))
+                .setContent(tr(pl, "pm.homes.detail_desc", {
+                    dim: getDimName(pl, h.dimid),
+                    x: Math.floor(h.x),
+                    y: Math.floor(h.y),
+                    z: Math.floor(h.z),
+                    pub: pubStr
+                }))
+                .addButton(tr(pl, "pm.homes.btn.tp"))
+                .addButton(tr(pl, "pm.homes.btn.del"))
+                .addButton(tr(pl, "general.back"));
+            pl.sendForm(fm, (pl2, id2) => {
+                if (id2 === 0) {
+                    pl2.teleport(h.x, h.y, h.z, h.dimid);
+                    pl2.tell(PREFIX + tr(pl2, "pm.homes.tp_ok", { name: targetName, home: homeName }));
+                    csvLog("PM_HomeTp", pl2.realName, `Teleported to ${targetName}'s home ${homeName}`);
+                    sendPMHomesMenu(pl2, targetXuid, targetName, onBack);
+                } else if (id2 === 1) {
+                    sendConfirmForm(
+                        pl2,
+                        tr(pl2, "pm.homes.del_confirm_title"),
+                        tr(pl2, "pm.homes.del_confirm_desc", { name: targetName, home: homeName }),
+                        (pl3) => {
+                            let curHomes = homeDb.get(targetXuid) || {};
+                            delete curHomes[homeName];
+                            homeDb.set(targetXuid, curHomes);
+                            let curPub = getPubHomes();
+                            if (curPub[targetXuid + "_" + homeName]) {
+                                delete curPub[targetXuid + "_" + homeName];
+                                savePubHomes(curPub);
+                            }
+                            pl3.tell(PREFIX + tr(pl3, "pm.homes.del_ok", { name: targetName, home: homeName }));
+                            csvLog("PM_HomeDel", pl3.realName, `Deleted ${targetName}'s home ${homeName}`);
+                            sendPMHomesMenu(pl3, targetXuid, targetName, onBack);
+                        },
+                        (pl3) => sendPMHomesMenu(pl3, targetXuid, targetName, onBack)
+                    );
+                } else {
+                    sendPMHomesMenu(pl2, targetXuid, targetName, onBack);
+                }
+            });
+        },
+        onBack: onBack || null
+    });
+}
+
+function sendPMAltsMenu(admin, targetXuid, targetName, onBack) {
+    let alts = PdbIndex.findAlts(targetXuid);
+    let ipSet = new Set(alts.sameIp.map(e => e.xuid));
+    let cidSet = new Set(alts.sameCid.map(e => e.xuid));
+    let mergedMap = new Map();
+    for (let e of alts.sameIp) mergedMap.set(e.xuid, e);
+    for (let e of alts.sameCid) if (!mergedMap.has(e.xuid)) mergedMap.set(e.xuid, e);
+    let altList = Array.from(mergedMap.values()).sort((a, b) => (b.lastOnlineTime || 0) - (a.lastOnlineTime || 0));
+
+    let headerButtons = [];
+    if (altList.length > 0) {
+        headerButtons.push({
+            text: tr(admin, "pm.alts.btn.ban_all", { count: altList.length }),
+            onClick: (pl) => {
+                let bfm = mc.newCustomForm().setTitle(tr(pl, "pm.alts.ban_all.title"))
+                    .addLabel(tr(pl, "pm.alts.ban_all.label", { name: targetName, count: altList.length, total: altList.length + 1 }))
+                    .addInput(tr(pl, "pm.ban.days"), tr(pl, "pm.off.ban.days_ph"))
+                    .addInput(tr(pl, "pm.ban.reason"), "...", tr(pl, "ban.reason.default"));
+                pl.sendForm(bfm, (pl2, data) => {
+                    if (!data) { sendPMAltsMenu(pl2, targetXuid, targetName, onBack); return; }
+                    let days = parseFloat(data[1]);
+                    if (isNaN(days) || days <= 0) days = null;
+                    let reason = (data[2] || "").trim() || tr(pl2, "ban.reason.default");
+                    let allXuids = [targetXuid, ...altList.map(a => a.xuid)];
+                    for (let ax of allXuids) {
+                        processBan(pl2, ax, mc.getPlayer(ax), days, reason);
+                    }
+                    pl2.tell(PREFIX + tr(pl2, "pm.alts.ban_all.ok", { total: allXuids.length }));
+                    sendPMAltsMenu(pl2, targetXuid, targetName, onBack);
+                });
+            }
+        });
+    }
+
+    let banLookup = buildActiveBanLookup();
+    sendPagedSimpleForm(admin, {
+        title: tr(admin, "pm.alts.title", { name: targetName }),
+        content: altList.length > 0
+            ? tr(admin, "pm.alts.desc", { ipCount: alts.sameIp.length, cidCount: alts.sameCid.length })
+            : tr(admin, "pm.alts.empty"),
+        items: altList,
+        pageSize: 12,
+        headerButtons: headerButtons,
+        renderItem: (e, _i, pl) => {
+            let matchTypes = [];
+            if (ipSet.has(e.xuid)) matchTypes.push(tr(pl, "pm.alts.match_ip"));
+            if (cidSet.has(e.xuid)) matchTypes.push(tr(pl, "pm.alts.match_cid"));
+            let tags = [mc.getPlayer(e.xuid) ? ("§a[" + tr(pl, "general.online") + "]§r") : ("§7[" + tr(pl, "general.offline") + "]§r")];
+            if (banLookup.find(e.xuid, e.name)) tags.push("§c[" + tr(pl, "general.banned") + "]§r");
+            return tr(pl, "pm.alts.item", {
+                name: e.name || e.xuid,
+                matchType: matchTypes.join("+"),
+                tags: tags.join(""),
+                xuid: e.xuid,
+                last: fmtTime(e.lastOnlineTime)
+            });
+        },
+        onSelect: (pl, e) => {
+            let online = mc.getPlayer(e.xuid);
+            if (online) {
+                sendPMTargetMenu(pl, e.xuid, (pl2) => sendPMAltsMenu(pl2, targetXuid, targetName, onBack));
+            } else {
+                sendPMStatusMenuForOffline(pl, e.xuid, pdbGet(e.xuid), (pl2) => sendPMAltsMenu(pl2, targetXuid, targetName, onBack));
+            }
+        },
+        onBack: onBack || null
+    });
+}
+
+function sendPMNotesMenu(admin, targetXuid, targetName, onBack) {
+    let pData = pdbGet(targetXuid);
+    if (!pData) {
+        admin.tell(PREFIX + tr(admin, "pdb.info.not_found", { target: targetName }));
+        if (onBack) onBack(admin);
+        return;
+    }
+    let notes = Array.isArray(pData.notes) ? pData.notes : [];
+    sendPagedSimpleForm(admin, {
+        title: tr(admin, "pm.notes.title", { name: targetName }),
+        content: notes.length > 0 ? tr(admin, "pm.notes.desc", { count: notes.length }) : tr(admin, "pm.notes.empty"),
+        items: notes.map((n, idx) => ({ note: n, idx: idx })),
+        pageSize: 12,
+        headerButtons: [
+            {
+                text: tr(admin, "pm.notes.btn.add"),
+                onClick: (pl) => {
+                    let fm = mc.newCustomForm().setTitle(tr(pl, "pm.notes.add.title"))
+                        .addInput(tr(pl, "pm.notes.add.input"), "", "");
+                    pl.sendForm(fm, (pl2, data) => {
+                        if (!data) { sendPMNotesMenu(pl2, targetXuid, targetName, onBack); return; }
+                        let txt = String(data[0] || "").trim();
+                        if (!txt || txt.length > 200) {
+                            pl2.tell(PREFIX + tr(pl2, "pm.notes.add.err"));
+                            sendPMNotesMenu(pl2, targetXuid, targetName, onBack);
+                            return;
+                        }
+                        let freshData = pdbGet(targetXuid);
+                        if (freshData) {
+                            if (!Array.isArray(freshData.notes)) freshData.notes = [];
+                            freshData.notes.unshift({ time: fmtTime(Date.now()), operator: pl2.realName, text: txt });
+                            pdbSet(targetXuid, freshData);
+                            csvLog("PM_NoteAdd", pl2.realName, `Added note to ${targetName}: ${txt}`);
+                            pl2.tell(PREFIX + tr(pl2, "pm.notes.add.ok"));
+                        }
+                        sendPMNotesMenu(pl2, targetXuid, targetName, onBack);
+                    });
+                }
+            }
+        ],
+        renderItem: (entry) => `${entry.note.text}\n${entry.note.time} · ${entry.note.operator}`,
+        onSelect: (pl, entry) => {
+            sendConfirmForm(
+                pl,
+                tr(pl, "pm.notes.del_confirm_title"),
+                tr(pl, "pm.notes.del_confirm_desc", { time: entry.note.time, op: entry.note.operator, text: entry.note.text }),
+                (pl2) => {
+                    let freshData = pdbGet(targetXuid);
+                    if (freshData && Array.isArray(freshData.notes) && entry.idx >= 0 && entry.idx < freshData.notes.length) {
+                        let removed = freshData.notes.splice(entry.idx, 1)[0];
+                        pdbSet(targetXuid, freshData);
+                        csvLog("PM_NoteDel", pl2.realName, `Deleted note from ${targetName}: ${removed ? removed.text : ""}`);
+                        pl2.tell(PREFIX + tr(pl2, "pm.notes.del_ok"));
+                    }
+                    sendPMNotesMenu(pl2, targetXuid, targetName, onBack);
+                },
+                (pl2) => sendPMNotesMenu(pl2, targetXuid, targetName, onBack)
+            );
+        },
+        onBack: onBack || null
+    });
+}
+
+function sendPMBanHistoryMenu(admin, targetXuid, targetName, onBack) {
+    let pData = pdbGet(targetXuid);
+    let hist = (pData && Array.isArray(pData.banHistory)) ? pData.banHistory : [];
+    sendPagedSimpleForm(admin, {
+        title: tr(admin, "pm.off.ban_hist.title", { name: targetName }),
+        content: hist.length === 0 ? tr(admin, "pm.off.ban_hist.empty") : "",
+        items: hist,
+        pageSize: 12,
+        renderItem: (h, _i, pl) => tr(pl, "pm.off.ban_hist.item", {
+            action: h.action,
+            time: h.time,
+            op: h.operator,
+            duration: h.days ? tr(pl, "general.days", { days: h.days }) : tr(pl, "general.permanent"),
+            reason: h.reason || tr(pl, "general.none")
+        }),
+        onSelect: (pl) => sendPMBanHistoryMenu(pl, targetXuid, targetName, onBack),
+        onBack: onBack || null
+    });
+}
+
+function sendPMTargetMenu(admin, targetXuid, onBack) {
     let targetPlayer = mc.getPlayer(targetXuid);
     if (!targetPlayer || targetPlayer.isSimulatedPlayer()) {
-        admin.tell(tr(admin, "pm.err.offline")); return;
+        admin.tell(PREFIX + tr(admin, "pm.err.offline"));
+        if (onBack) onBack(admin);
+        return;
     }
 
     let targetName = targetPlayer.realName;
-    let fm = mc.newSimpleForm().setTitle(tr(admin, "pm.target.title", { name: targetName })).setContent(tr(admin, "pm.target.desc"))
-        .addButton(tr(admin, "pm.target.btn.look"))
-        .addButton(tr(admin, "pm.target.btn.talk"))
-        .addButton(tr(admin, "pm.target.btn.cmd"))
-        .addButton(tr(admin, "pm.target.btn.money"))
-        .addButton(tr(admin, "pm.target.btn.status"))
-        .addButton(tr(admin, "pm.target.btn.ban"))
-        .addButton(tr(admin, "pm.target.btn.crash"))
-        .addButton(tr(admin, "pm.target.btn.kick"));
+    let dv = targetPlayer.getDevice();
+    let homesCount = Object.keys(homeDb.get(targetXuid) || {}).length;
+    let idxEntry = PdbIndex.get(targetXuid);
+    let notesCount = idxEntry ? idxEntry.notesCount : 0;
+    let activeBan = findActiveBanByXuidOrName(targetXuid, targetName);
+    let banLine = activeBan ? tr(admin, "pm.target.ban_line", { reason: activeBan.reason || tr(admin, "general.none") }) : "";
+
+    let desc = tr(admin, "pm.target.desc_v2", {
+        gm: getGameModeName(admin, targetPlayer.gameMode),
+        hp: targetPlayer.health,
+        maxHp: targetPlayer.maxHealth,
+        dim: getDimName(admin, targetPlayer.pos.dimid),
+        x: Math.floor(targetPlayer.pos.x),
+        y: Math.floor(targetPlayer.pos.y),
+        z: Math.floor(targetPlayer.pos.z),
+        ping: dv ? dv.avgPing : "-",
+        loss: dv ? Number(dv.avgPacketLoss || 0).toFixed(1) : "0.0",
+        bal: Eco.get(targetPlayer),
+        homes: homesCount,
+        notes: notesCount,
+        banLine: banLine
+    });
+
+    let pdbEnabled = !!(config.get("playerDatabase") && config.get("playerDatabase").enabled);
+    let fm = mc.newSimpleForm().setTitle(tr(admin, "pm.target.title", { name: targetName })).setContent(desc);
+    let actions = [];
+    let addAct = (key, label) => {
+        fm.addButton(label);
+        actions.push(key);
+    };
+    addAct("look", tr(admin, "pm.target.btn.look"));
+    addAct("tp", tr(admin, "pm.target.btn.tp"));
+    addAct("status", tr(admin, "pm.target.btn.status"));
+    addAct("gm_heal", tr(admin, "pm.target.btn.gm_heal"));
+    addAct("money", tr(admin, "pm.target.btn.money"));
+    addAct("homes", tr(admin, "pm.target.btn.homes", { count: homesCount }));
+    if (pdbEnabled) {
+        addAct("alts", tr(admin, "pm.target.btn.alts"));
+        addAct("notes", tr(admin, "pm.target.btn.notes", { count: notesCount }));
+    }
+    addAct("puppet", tr(admin, "pm.target.btn.puppet"));
+    addAct("kick", tr(admin, "pm.target.btn.kick"));
+    addAct("ban", tr(admin, "pm.target.btn.ban"));
+    addAct("crash", tr(admin, "pm.target.btn.crash"));
+    if (onBack) addAct("back", tr(admin, "general.back"));
 
     admin.sendForm(fm, (pl, id) => {
         if (id == null) return;
-        
-        let freshTarget = mc.getPlayer(targetXuid);
-        if (!freshTarget && id !== 5) {
-            pl.tell(tr(pl, "pm.err.offline"));
+        let act = actions[id];
+        if (!act) return;
+        if (act === "back") {
+            if (onBack) onBack(pl);
             return;
         }
 
-        switch (id) {
-            case 0:
-                pl.setGameMode(6);
-                pl.teleport(freshTarget.pos.x, freshTarget.pos.y, freshTarget.pos.z, freshTarget.pos.dimid);
-                pl.tell(tr(pl, "pm.success.look", { name: freshTarget.realName }));
+        let freshTarget = mc.getPlayer(targetXuid);
+        if (!freshTarget && act !== "ban" && act !== "homes" && act !== "alts" && act !== "notes") {
+            pl.tell(PREFIX + tr(pl, "pm.err.offline"));
+            if (onBack) onBack(pl);
+            return;
+        }
+
+        let reopen = (pl2) => sendPMTargetMenu(pl2, targetXuid, onBack);
+        switch (act) {
+            case "look":
+                enterSpectate(pl, freshTarget);
                 break;
-            case 1:
-                let fm1 = mc.newCustomForm().setTitle(tr(pl, "pm.talk.title")).addInput(tr(pl, "pm.talk.input"), "");
-                pl.sendForm(fm1, (pl2, data) => {
-                    let t = mc.getPlayer(targetXuid);
-                    if (!t) { pl2.tell(tr(pl2, "pm.err.offline")); return; }
-                    if (data && (data[0] || "") !== "") t.talkAs(data[0]);
-                });
+            case "tp":
+                sendPMTeleportMenu(pl, targetXuid, reopen);
                 break;
-            case 2:
-                let fm2 = mc.newCustomForm().setTitle(tr(pl, "pm.cmd.title")).addInput(tr(pl, "pm.cmd.input"), "");
-                pl.sendForm(fm2, (pl2, data) => {
-                    let t = mc.getPlayer(targetXuid);
-                    if (!t) { pl2.tell(tr(pl2, "pm.err.offline")); return; }
-                    if (data && (data[0] || "") !== "") t.runcmd(data[0].startsWith("/") ? data[0].substring(1) : data[0]);
-                });
+            case "status":
+                sendPMStatusMenu(pl, targetXuid, reopen);
                 break;
-            case 3:
-                let fm3 = mc.newCustomForm().setTitle(tr(pl, "pm.money.title")).addInput(tr(pl, "pm.money.input"), "0");
-                pl.sendForm(fm3, (pl2, data) => {
+            case "gm_heal":
+                sendPMGameModeMenu(pl, targetXuid, reopen);
+                break;
+            case "money": {
+                let fmMoney = mc.newCustomForm().setTitle(tr(pl, "pm.money.title"))
+                    .addLabel(tr(pl, "pm.money.desc", { name: freshTarget.realName, bal: Eco.get(freshTarget) }))
+                    .addInput(tr(pl, "pm.money.input"), "0")
+                    .addInput(tr(pl, "pm.money.note"), "", tr(pl, "pm.money.note_def"));
+                pl.sendForm(fmMoney, (pl2, data) => {
                     let t = mc.getPlayer(targetXuid);
-                    if (!t) { pl2.tell(tr(pl2, "pm.err.offline")); return; }
+                    if (!t) { pl2.tell(PREFIX + tr(pl2, "pm.err.offline")); reopen(pl2); return; }
                     if (data) {
-                        let amt = parseInt(data[0]);
+                        let amt = parseInt(data[1], 10);
+                        let note = (data[2] || "").trim() || tr(pl2, "pm.money.note_def");
                         if (!isNaN(amt) && amt !== 0) {
                             let current = Eco.get(t);
                             Eco.set(t, current + amt);
-                            pl2.tell(tr(pl2, "pm.money.success"));
+                            pl2.tell(PREFIX + tr(pl2, "pm.money.success"));
+                            csvLog("PM_Money", pl2.realName, `Adjusted ${t.realName} by ${amt} (Note: ${note})`);
                         }
                     }
+                    reopen(pl2);
                 });
                 break;
-            case 4:
-                sendPMStatusMenu(pl, targetXuid);
+            }
+            case "homes":
+                sendPMHomesMenu(pl, targetXuid, freshTarget ? freshTarget.realName : targetName, reopen);
                 break;
-            case 5:
-                sendBanFormForTarget(pl, targetXuid);
+            case "alts":
+                sendPMAltsMenu(pl, targetXuid, freshTarget ? freshTarget.realName : targetName, reopen);
                 break;
-            case 6:
-                freshTarget.crash();
-                pl.tell(tr(pl, "pm.success.crash"));
+            case "notes":
+                sendPMNotesMenu(pl, targetXuid, freshTarget ? freshTarget.realName : targetName, reopen);
                 break;
-            case 7:
-                let fm7 = mc.newCustomForm().setTitle(tr(pl, "pm.kick.title")).addInput(tr(pl, "pm.kick.input"), "", tr(pl, "pm.kick.def"));
-                pl.sendForm(fm7, (pl2, data) => {
-                    let t = mc.getPlayer(targetXuid);
-                    if (!t) { pl2.tell(tr(pl2, "pm.err.offline")); return; }
-                    if (data) t.kick(data[0] || tr(pl2, "pm.kick.fallback"));
+            case "puppet":
+                sendPMPuppetMenu(pl, targetXuid, reopen);
+                break;
+            case "kick": {
+                let fmKick = mc.newCustomForm().setTitle(tr(pl, "pm.kick.title"))
+                    .addInput(tr(pl, "pm.kick.input"), "", tr(pl, "pm.kick.def"));
+                pl.sendForm(fmKick, (pl2, data) => {
+                    if (!data) { reopen(pl2); return; }
+                    let reason = (data[0] || "").trim() || tr(pl2, "pm.kick.fallback");
+                    sendConfirmForm(
+                        pl2,
+                        tr(pl2, "pm.kick.confirm_title"),
+                        tr(pl2, "pm.kick.confirm_desc", { name: targetName, reason: reason }),
+                        (pl3) => {
+                            let t = mc.getPlayer(targetXuid);
+                            if (!t) { pl3.tell(PREFIX + tr(pl3, "pm.err.offline")); if (onBack) onBack(pl3); return; }
+                            let tName = t.realName;
+                            t.kick(reason);
+                            pl3.tell(PREFIX + tr(pl3, "pm.success.kick", { name: tName }));
+                            csvLog("PM_Kick", pl3.realName, `Kicked ${tName}: ${reason}`);
+                            if (onBack) onBack(pl3);
+                        },
+                        reopen
+                    );
                 });
+                break;
+            }
+            case "ban":
+                sendBanFormForTarget(pl, targetXuid, reopen);
+                break;
+            case "crash":
+                sendConfirmForm(
+                    pl,
+                    tr(pl, "pm.crash.confirm_title"),
+                    tr(pl, "pm.crash.confirm_desc", { name: freshTarget.realName }),
+                    (pl2) => {
+                        let t = mc.getPlayer(targetXuid);
+                        if (!t) { pl2.tell(PREFIX + tr(pl2, "pm.err.offline")); if (onBack) onBack(pl2); return; }
+                        t.crash();
+                        pl2.tell(PREFIX + tr(pl2, "pm.success.crash"));
+                        csvLog("PM_Crash", pl2.realName, `Crashed ${t.realName}`);
+                        if (onBack) onBack(pl2);
+                    },
+                    reopen
+                );
                 break;
         }
     });
 }
 
-function sendBanFormForTarget(admin, targetXuid) {
+function sendBanFormForTarget(admin, targetXuid, onBack) {
     let targetPlayer = mc.getPlayer(targetXuid);
-    let targetName = targetPlayer ? targetPlayer.realName : targetXuid;
+    let idxEntry = PdbIndex.get(targetXuid);
+    let targetName = targetPlayer ? targetPlayer.realName : (idxEntry ? idxEntry.name : targetXuid);
 
     let fm = mc.newCustomForm().setTitle(tr(admin, "pm.ban.title"))
         .addLabel(tr(admin, "pm.ban.label", { name: targetName, xuid: targetXuid }))
         .addInput(tr(admin, "pm.ban.days"), tr(admin, "pm.off.ban.days_ph"))
         .addInput(tr(admin, "pm.ban.reason"), "...", tr(admin, "ban.reason.default"));
-        
+
     admin.sendForm(fm, (pl, data) => {
-        if (!data) return;
+        if (!data) {
+            if (onBack) onBack(pl);
+            return;
+        }
         let days = parseFloat(data[1]);
         if (isNaN(days) || days <= 0) days = null;
-        let reason = data[2] || tr(pl, "ban.reason.default");
-        
+        let reason = (data[2] || "").trim() || tr(pl, "ban.reason.default");
+
         let freshTarget = mc.getPlayer(targetXuid);
-        processBan(pl, targetName, freshTarget, days, reason);
+        processBan(pl, targetXuid, freshTarget, days, reason);
+        if (onBack) onBack(pl);
     });
 }
 
-function sendPMStatusMenu(admin, targetXuid) {
+function sendPMStatusMenu(admin, targetXuid, onBack) {
     let targetPlayer = mc.getPlayer(targetXuid);
     if (!targetPlayer) {
-        admin.tell(tr(admin, "pm.err.offline"));
+        admin.tell(PREFIX + tr(admin, "pm.err.offline"));
+        if (onBack) onBack(admin);
         return;
     }
 
@@ -2942,95 +4512,248 @@ function sendPMStatusMenu(admin, targetXuid) {
     let cid = dv ? dv.clientId : tr(admin, "general.unknown");
     let os = dv ? dv.os : tr(admin, "general.unknown");
 
-    let onlineTime = "0.00";
-    if (config.get("playerDatabase") && config.get("playerDatabase").enabled) {
-        let raw = pdbKV.get(targetXuid);
-        if (raw) {
-            let pData = JSON.parse(raw);
-            onlineTime = (pData.OnlineTime || 0).toFixed(2);
-        }
-    }
+    let pData = (config.get("playerDatabase") && config.get("playerDatabase").enabled) ? pdbGet(targetXuid) : null;
+    let onlineTime = pData ? (pData.OnlineTime || 0).toFixed(2) : "0.00";
+    let regStr = (pData && pData.firstJoinTime) ? fmtTime(pData.firstJoinTime) : tr(admin, "general.unknown");
+    let logins = pData ? (pData.loginCount || 0) : 0;
 
-    let info = tr(admin, "pm.status.info", { name: targetPlayer.realName, xuid: targetPlayer.xuid, uuid: targetPlayer.uuid, ip: ip, cid: cid, os: os, time: onlineTime });
+    let info = tr(admin, "pm.status.info_v2", {
+        name: targetPlayer.realName,
+        xuid: targetPlayer.xuid,
+        uuid: targetPlayer.uuid,
+        ip: ip,
+        os: os,
+        cid: cid,
+        ping: dv ? dv.avgPing : "-",
+        loss: dv ? Number(dv.avgPacketLoss || 0).toFixed(1) : "0.0",
+        gm: getGameModeName(admin, targetPlayer.gameMode),
+        hp: targetPlayer.health,
+        maxHp: targetPlayer.maxHealth,
+        dim: getDimName(admin, targetPlayer.pos.dimid),
+        x: Math.floor(targetPlayer.pos.x),
+        y: Math.floor(targetPlayer.pos.y),
+        z: Math.floor(targetPlayer.pos.z),
+        bal: Eco.get(targetPlayer),
+        time: onlineTime,
+        reg: regStr,
+        logins: logins
+    });
 
-    let fm = mc.newSimpleForm().setTitle(tr(admin, "pm.status.title", { name: targetPlayer.realName })).setContent(info);
+    let countNonEmpty = (ct) => {
+        if (!ct) return 0;
+        let c = 0;
+        let items = ct.getAllItems();
+        for (let it of items) if (it && !it.isNull()) c++;
+        return c;
+    };
+    let offHand = targetPlayer.getOffHand();
+    let offText = (offHand && !offHand.isNull()) ? `${offHand.name} x${offHand.count}` : tr(admin, "general.none");
 
-    let inv = targetPlayer.getInventory();
-    let slotMap = [];
-    if (inv) {
-        let items = inv.getAllItems();
-        for (let i = 0; i < items.length; i++) {
-            let it = items[i];
-            if (!it.isNull()) {
-                fm.addButton(`${it.name}\n${tr(admin, "pm.status.item", { count: it.count, slot: i })}`);
-                slotMap.push(i);
-            }
-        }
-    }
+    let fm = mc.newSimpleForm().setTitle(tr(admin, "pm.status.title", { name: targetPlayer.realName })).setContent(info)
+        .addButton(tr(admin, "pm.status.btn.inv", { count: countNonEmpty(targetPlayer.getInventory()) }))
+        .addButton(tr(admin, "pm.status.btn.armor", { count: countNonEmpty(targetPlayer.getArmor()) }))
+        .addButton(tr(admin, "pm.status.btn.offhand", { item: offText }))
+        .addButton(tr(admin, "pm.status.btn.ender", { count: countNonEmpty(targetPlayer.getEnderChest()) }));
+    if (onBack) fm.addButton(tr(admin, "general.back"));
 
+    let types = ["inv", "armor", "offhand", "ender"];
     admin.sendForm(fm, (pl, id) => {
         if (id == null) return;
-
-        let freshTarget = mc.getPlayer(targetXuid);
-        if (!freshTarget) {
-            pl.tell(tr(pl, "pm.err.offline"));
+        if (onBack && id === 4) {
+            onBack(pl);
             return;
         }
-
-        let targetInv = freshTarget.getInventory();
-        if (targetInv) {
-            let slotIdx = slotMap[id];
-            let clickedItem = targetInv.getItem(slotIdx);
-
-            if (clickedItem && !clickedItem.isNull()) {
-                let nbt = clickedItem.getNbt();
-                let nbtStr = nbt ? nbt.toString(4) : tr(pl, "pm.status.no_nbt");
-                let isSuper = config.get("customCommands").superAdmins.includes(pl.xuid);
-
-                let nbtFm = mc.newSimpleForm()
-                    .setTitle(tr(pl, "pm.status.nbt_title", { slot: slotIdx }))
-                    .setContent(tr(pl, "pm.status.nbt_info", { name: clickedItem.name, count: clickedItem.count, type: clickedItem.type, nbt: nbtStr }))
-                    .addButton(tr(pl, "pm.status.btn.back"));
-
-                if (isSuper) {
-                    nbtFm.addButton(tr(pl, "pm.status.btn.copy"));
-                }
-
-                pl.sendForm(nbtFm, (pl2, id2) => {
-                    if (id2 === 0 || id2 == null) {
-                        sendPMStatusMenu(pl2, targetXuid);
-                    } else if (isSuper && id2 === 1) {
-                        let curTarget = mc.getPlayer(targetXuid);
-                        let curInv = curTarget ? curTarget.getInventory() : null;
-                        let curItem = curInv ? curInv.getItem(slotIdx) : null;
-
-                        if (curItem && !curItem.isNull()) {
-                            let cloneItem = curItem.clone();
-                            let adminInv = pl2.getInventory();
-                            if (adminInv && adminInv.hasRoomFor(cloneItem)) {
-                                adminInv.addItemToFirstEmptySlot(cloneItem);
-                                pl2.refreshItems();
-                                pl2.tell(PREFIX + tr(pl2, "pm.status.copy.success"));
-                            } else {
-                                pl2.tell(PREFIX + tr(pl2, "pm.status.copy.fail"));
-                            }
-                        } else {
-                            pl2.tell(tr(pl2, "pm.status.item.empty"));
-                        }
-                        sendPMStatusMenu(pl2, targetXuid);
-                    }
-                });
-            } else {
-                pl.tell(tr(pl, "pm.status.item.empty"));
-                sendPMStatusMenu(pl, targetXuid);
-            }
+        if (id >= 0 && id <= 3) {
+            sendPMContainerMenu(pl, targetXuid, types[id], (pl2) => sendPMStatusMenu(pl2, targetXuid, onBack));
         }
     });
 }
 
+function getPMContainerObj(player, containerType) {
+    if (containerType === "inv") return player.getInventory();
+    if (containerType === "armor") return player.getArmor();
+    if (containerType === "ender") return player.getEnderChest();
+    return null;
+}
+
+function sendPMContainerMenu(admin, targetXuid, containerType, onBack) {
+    let targetPlayer = mc.getPlayer(targetXuid);
+    if (!targetPlayer) {
+        admin.tell(PREFIX + tr(admin, "pm.err.offline"));
+        if (onBack) onBack(admin);
+        return;
+    }
+
+    if (containerType === "offhand") {
+        let offItem = targetPlayer.getOffHand();
+        if (!offItem || offItem.isNull()) {
+            admin.tell(PREFIX + tr(admin, "pm.container.empty"));
+            if (onBack) onBack(admin);
+            return;
+        }
+        sendPMItemNbtForm(admin, targetXuid, "offhand", 0, onBack);
+        return;
+    }
+
+    let ct = getPMContainerObj(targetPlayer, containerType);
+    let slotItems = [];
+    if (ct) {
+        let items = ct.getAllItems();
+        for (let i = 0; i < items.length; i++) {
+            let it = items[i];
+            if (it && !it.isNull()) {
+                slotItems.push({ slot: i, name: it.name, count: it.count });
+            }
+        }
+    }
+    if (slotItems.length === 0) {
+        admin.tell(PREFIX + tr(admin, "pm.container.empty"));
+        if (onBack) onBack(admin);
+        return;
+    }
+
+    let label = tr(admin, "pm.container.label." + containerType);
+    sendPagedSimpleForm(admin, {
+        title: tr(admin, "pm.container.title", { name: targetPlayer.realName, label: label }),
+        items: slotItems,
+        pageSize: 15,
+        renderItem: (it, _i, pl) => `${it.name}\n${tr(pl, "pm.status.item", { count: it.count, slot: it.slot })}`,
+        onSelect: (pl, it) => sendPMItemNbtForm(pl, targetXuid, containerType, it.slot, (pl2) => sendPMContainerMenu(pl2, targetXuid, containerType, onBack)),
+        onBack: onBack || null
+    });
+}
+
+function sendPMItemNbtForm(admin, targetXuid, containerType, slotIdx, onBack) {
+    let freshTarget = mc.getPlayer(targetXuid);
+    if (!freshTarget) {
+        admin.tell(PREFIX + tr(admin, "pm.err.offline"));
+        if (onBack) onBack(admin);
+        return;
+    }
+
+    let clickedItem = (containerType === "offhand")
+        ? freshTarget.getOffHand()
+        : getPMContainerObj(freshTarget, containerType).getItem(slotIdx);
+
+    if (!clickedItem || clickedItem.isNull()) {
+        admin.tell(PREFIX + tr(admin, "pm.status.item.empty"));
+        if (onBack) onBack(admin);
+        return;
+    }
+
+    let nbt = clickedItem.getNbt();
+    let nbtStr = nbt ? nbt.toString(4) : tr(admin, "pm.status.no_nbt");
+    let isSuper = config.get("customCommands").superAdmins.includes(admin.xuid);
+    let label = tr(admin, "pm.container.label." + containerType);
+    let itemNameSnapshot = clickedItem.name;
+    let itemCountSnapshot = clickedItem.count;
+
+    let nbtFm = mc.newSimpleForm()
+        .setTitle(tr(admin, "pm.status.nbt_title", { slot: slotIdx }))
+        .setContent(tr(admin, "pm.status.nbt_info", { name: clickedItem.name, count: clickedItem.count, type: clickedItem.type, nbt: nbtStr }))
+        .addButton(tr(admin, "pm.status.btn.back"));
+
+    let actions = ["back"];
+    if (isSuper) {
+        nbtFm.addButton(tr(admin, "pm.status.btn.copy"));
+        actions.push("copy");
+    }
+    nbtFm.addButton(tr(admin, "pm.status.btn.remove"));
+    actions.push("remove");
+
+    admin.sendForm(nbtFm, (pl, id) => {
+        if (id == null || actions[id] === "back") {
+            if (onBack) onBack(pl);
+            return;
+        }
+        let act = actions[id];
+        let curTarget = mc.getPlayer(targetXuid);
+        if (!curTarget) {
+            pl.tell(PREFIX + tr(pl, "pm.err.offline"));
+            if (onBack) onBack(pl);
+            return;
+        }
+
+        if (act === "copy") {
+            let curItem = (containerType === "offhand")
+                ? curTarget.getOffHand()
+                : getPMContainerObj(curTarget, containerType).getItem(slotIdx);
+            if (curItem && !curItem.isNull()) {
+                let cloneItem = curItem.clone();
+                let adminInv = pl.getInventory();
+                if (adminInv && adminInv.hasRoomFor(cloneItem)) {
+                    adminInv.addItemToFirstEmptySlot(cloneItem);
+                    pl.refreshItems();
+                    pl.tell(PREFIX + tr(pl, "pm.status.copy.success"));
+                    csvLog("PM_CopyItem", pl.realName, `Copied ${curItem.type} x${curItem.count} from ${curTarget.realName}`);
+                } else {
+                    pl.tell(PREFIX + tr(pl, "pm.status.copy.fail"));
+                }
+            } else {
+                pl.tell(PREFIX + tr(pl, "pm.status.item.empty"));
+            }
+            if (onBack) onBack(pl);
+        } else if (act === "remove") {
+            sendConfirmForm(
+                pl,
+                tr(pl, "pm.status.remove.confirm_title"),
+                tr(pl, "pm.status.remove.confirm_desc", {
+                    name: curTarget.realName,
+                    label: label,
+                    slot: slotIdx,
+                    item: itemNameSnapshot,
+                    count: itemCountSnapshot
+                }),
+                (pl2) => {
+                    let t = mc.getPlayer(targetXuid);
+                    if (!t) { pl2.tell(PREFIX + tr(pl2, "pm.err.offline")); if (onBack) onBack(pl2); return; }
+                    let ok = false;
+                    let removedType = "";
+                    let removedCount = 0;
+                    if (containerType === "offhand") {
+                        let it = t.getOffHand();
+                        if (it && !it.isNull()) {
+                            removedType = it.type;
+                            removedCount = it.count;
+                            ok = it.setNull();
+                        }
+                    } else {
+                        let ct = getPMContainerObj(t, containerType);
+                        let it = ct.getItem(slotIdx);
+                        if (it && !it.isNull()) {
+                            removedType = it.type;
+                            removedCount = it.count;
+                            ok = ct.removeItem(slotIdx, it.count);
+                        }
+                    }
+                    if (ok) {
+                        t.refreshItems();
+                        pl2.tell(PREFIX + tr(pl2, "pm.status.remove.ok"));
+                        csvLog("PM_RemoveItem", pl2.realName, `Removed ${removedType} x${removedCount} from ${t.realName} (${containerType}:${slotIdx})`);
+                    } else {
+                        pl2.tell(PREFIX + tr(pl2, "pm.status.remove.fail"));
+                    }
+                    if (onBack) onBack(pl2);
+                },
+                (pl2) => sendPMItemNbtForm(pl2, targetXuid, containerType, slotIdx, onBack)
+            );
+        }
+    });
+}
+
+function isPdbQueryLengthValid(queryStr, minLen) {
+    if (!queryStr) return false;
+    if (queryStr.length >= minLen || /^\d{16}$/.test(queryStr)) return true;
+    return queryStr.length >= 2
+        && (queryStr.includes(".") || queryStr.includes(":"))
+        && /^[0-9a-fA-F.:]+$/.test(queryStr)
+        && /[0-9a-fA-F]/.test(queryStr);
+}
+
 function registerPlayerDatabaseCommand() {
     let cmd = mc.newCommand("playerdatabase", "Player Database System", PermType.GameMasters);
-    cmd.setEnum("UE_PDBAction", ["refresh", "export", "query"]);
+    cmd.setAlias("pdb");
+    cmd.setEnum("UE_PDBAction", ["refresh", "export", "query", "info"]);
     cmd.optional("action", ParamType.Enum, "UE_PDBAction", "UE_PDBAction", 1);
     cmd.optional("param", ParamType.String);
     cmd.overload([]);
@@ -3038,19 +4761,49 @@ function registerPlayerDatabaseCommand() {
     cmd.overload(["action", "param"]);
 
     cmd.setCallback((cmd, origin, out, results) => {
-        if (!origin.player) return;
         let action = results.action;
         let pl = origin.player;
 
-        if (!action || action === "refresh") {
+        if (!action) {
+            if (pl) {
+                sendPDBMenu(pl);
+            } else {
+                let regData = JSON.parse(regDb.read() || '{"total":0,"records":{}}');
+                let todayStr = Util.getTodayStr();
+                let todayCount = 0;
+                for (let x in (regData.records || {})) {
+                    if (regData.records[x].date === todayStr) todayCount++;
+                }
+                let cutoff = Date.now() - 7 * 86400000;
+                let active7 = 0;
+                for (let e of PdbIndex.entries.values()) {
+                    if ((e.lastOnlineTime || 0) >= cutoff) active7++;
+                }
+                let onlineCount = mc.getOnlinePlayers().filter(p => !p.isSimulatedPlayer()).length;
+                out.success(tr(null, "pdb.console.stats", {
+                    total: PdbIndex.entries.size,
+                    today: todayCount,
+                    active7: active7,
+                    online: onlineCount
+                }));
+            }
+            return;
+        }
+
+        if (action === "refresh") {
             let regData = JSON.parse(regDb.read() || '{"total":0,"records":{}}');
             let count = Object.keys(regData.records || {}).length;
             regData.total = count;
             regDb.write(JSON.stringify(regData, null, 4));
+            PdbIndex.build();
 
-            let kvKeys = pdbKV.listKey();
-            pl.tell(PREFIX + tr(pl, "pdb.refresh.success", { kv: kvKeys.length, reg: count }));
-            sendPDBMenu(pl);
+            let msg = tr(pl, "pdb.refresh.success", { kv: PdbIndex.entries.size, reg: count });
+            if (pl) {
+                pl.tell(PREFIX + msg);
+                sendPDBMenu(pl);
+            } else {
+                out.success(msg.replace(/§[0-9a-fk-or]/g, ""));
+            }
         } else if (action === "export") {
             let keys = pdbKV.listKey();
             let exportObj = {};
@@ -3063,148 +4816,402 @@ function registerPlayerDatabaseCommand() {
             let dateStr = Util.getTodayStr();
             let fp = dir + `/playerdatabase_manual_${dateStr}.json`;
             File.writeTo(fp, JSON.stringify(exportObj, null, 4));
-            pl.tell(PREFIX + tr(pl, "pdb.export.success", { path: fp }));
+            let msg = tr(pl, "pdb.export.success", { path: fp });
+            if (pl) pl.tell(PREFIX + msg);
+            else out.success(msg.replace(/§[0-9a-fk-or]/g, ""));
         } else if (action === "query") {
-            let queryStr = results.param;
+            let queryStr = (results.param || "").trim();
             if (!queryStr) {
-                pl.tell(PREFIX + tr(pl, "pdb.query.usage"));
+                let msg = tr(pl, "pdb.query.usage");
+                if (pl) pl.tell(PREFIX + msg);
+                else out.error(msg.replace(/§[0-9a-fk-or]/g, ""));
                 return;
             }
             let minLen = config.get("playerDatabase").queryMinLength || 3;
-            if (queryStr.length < minLen) {
-                pl.tell(PREFIX + tr(pl, "pdb.query.short", { min: minLen }));
+            if (!isPdbQueryLengthValid(queryStr, minLen)) {
+                let msg = tr(pl, "pdb.query.short", { min: minLen });
+                if (pl) pl.tell(PREFIX + msg);
+                else out.error(msg.replace(/§[0-9a-fk-or]/g, ""));
                 return;
             }
-            let keys = pdbKV.listKey();
-            let matches = [];
-            let lowerQ = queryStr.toLowerCase();
-            for (let k of keys) {
-                let raw = pdbKV.get(k);
-                if (raw) {
-                    let d = JSON.parse(raw);
-                    if (d.name.toLowerCase().includes(lowerQ) || (d.historyname && d.historyname.some(n => n.toLowerCase().includes(lowerQ)))) {
-                        matches.push({ xuid: k, data: d });
-                    }
+            let matches = PdbIndex.search(queryStr, "all").map(e => ({ xuid: e.xuid, data: e }));
+            if (matches.length === 0) {
+                let msg = tr(pl, "pdb.query.none");
+                if (pl) pl.tell(PREFIX + msg);
+                else out.error(msg.replace(/§[0-9a-fk-or]/g, ""));
+            } else if (pl) {
+                sendPdbQueryMatches(pl, matches, queryStr);
+            } else {
+                let lines = matches.slice(0, 20).map(m => tr(null, "pdb.console.query_row", {
+                    name: m.data.name,
+                    xuid: m.xuid,
+                    play: (m.data.OnlineTime || 0).toFixed(1),
+                    last: fmtTime(m.data.lastOnlineTime)
+                }));
+                out.success(tr(null, "pdb.console.query_header", { count: matches.length }) + "\n" + lines.join("\n"));
+            }
+        } else if (action === "info") {
+            let targetStr = (results.param || "").trim();
+            if (!targetStr) {
+                let err = tr(pl, "pdb.info.usage");
+                if (pl) pl.tell(PREFIX + err);
+                else out.error(err);
+                return;
+            }
+            let targetXuid = null;
+            if (/^\d{16}$/.test(targetStr) && pdbGet(targetStr)) {
+                targetXuid = targetStr;
+            } else {
+                let entry = PdbIndex.findExactName(targetStr);
+                if (entry) targetXuid = entry.xuid;
+                else {
+                    let online = mc.getPlayer(targetStr);
+                    if (online && !online.isSimulatedPlayer()) targetXuid = online.xuid;
                 }
             }
-            if (matches.length === 0) {
-                pl.tell(PREFIX + tr(pl, "pdb.query.none"));
+            if (!targetXuid) {
+                let msg = tr(pl, "pdb.info.not_found", { target: targetStr });
+                if (pl) pl.tell(PREFIX + msg);
+                else out.error(msg);
+                return;
+            }
+            if (pl) {
+                let online = mc.getPlayer(targetXuid);
+                if (online) sendPMTargetMenu(pl, targetXuid);
+                else sendPMStatusMenuForOffline(pl, targetXuid, pdbGet(targetXuid));
             } else {
-                sendPdbQueryMatches(pl, matches, queryStr);
+                let pData = pdbGet(targetXuid);
+                let online = mc.getPlayer(targetXuid);
+                let bal = getPlayerBalanceByXuid(targetXuid, online);
+                let activeBan = findActiveBanByXuidOrName(targetXuid, pData ? pData.name : targetStr);
+                let alts = PdbIndex.findAlts(targetXuid);
+                out.success(tr(null, "pdb.console.info", {
+                    name: pData ? pData.name : targetStr,
+                    xuid: targetXuid,
+                    status: online ? tr(null, "general.online") : tr(null, "general.offline"),
+                    ban: activeBan ? activeBan.reason : tr(null, "general.no"),
+                    bal: bal === null ? tr(null, "general.unknown") : bal,
+                    play: pData ? (pData.OnlineTime || 0).toFixed(2) : 0,
+                    logins: pData ? (pData.loginCount || 0) : 0,
+                    os: pData && pData.lastOs ? pData.lastOs : tr(null, "general.unknown"),
+                    last: fmtTime(pData ? pData.lastOnlineTime : 0),
+                    ipCount: alts.sameIp.length,
+                    cidCount: alts.sameCid.length
+                }));
             }
         }
     });
     cmd.setup();
 }
 
-function sendPDBMenu(admin) {
-    let regData = JSON.parse(regDb.read() || '{"total":0,"records":{}}');
-    let total = regData.total || 0;
+function sendPDBSearchForm(admin, onBack) {
+    let minLen = config.get("playerDatabase").queryMinLength || 3;
+    let modes = ["all", "name", "xuid", "ip", "cid"];
+    let fm = mc.newCustomForm().setTitle(tr(admin, "pdb.search.title"))
+        .addDropdown(tr(admin, "pdb.search.mode"), [
+            tr(admin, "pdb.search.mode.all"),
+            tr(admin, "pdb.search.mode.name"),
+            tr(admin, "pdb.search.mode.xuid"),
+            tr(admin, "pdb.search.mode.ip"),
+            tr(admin, "pdb.search.mode.cid")
+        ], 0)
+        .addInput(tr(admin, "pdb.search.input"), tr(admin, "pdb.search.ph", { min: minLen }), "");
 
-    let fm = mc.newSimpleForm().setTitle(tr(admin, "pdb.info.title"));
-
-    let now = Date.now();
-    let sevendays = 7 * 86400000;
-
-    let count7 = 0;
-    for (let xuid in regData.records) {
-        let rec = regData.records[xuid];
-        if (now - rec.ts <= sevendays) {
-            count7++;
-            let raw = pdbKV.get(xuid);
-            let pData = raw ? JSON.parse(raw) : null;
-            let timePlay = pData ? (pData.OnlineTime || 0).toFixed(2) : "0.00";
-            fm.addButton(tr(admin, "pdb.info.player", { name: rec.name, date: rec.date, time: rec.time, play: timePlay }));
+    admin.sendForm(fm, (pl, data) => {
+        if (!data) {
+            if (onBack) onBack(pl);
+            return;
         }
-    }
-
-    if (count7 === 0) {
-        fm.setContent(tr(admin, "pdb.info.none", { total: total }));
-    } else {
-        fm.setContent(tr(admin, "pdb.info.desc", { total: total }));
-    }
-
-    admin.sendForm(fm, (pl, id) => { });
+        let mode = modes[data[0]] || "all";
+        let queryStr = String(data[1] || "").trim();
+        if (!isPdbQueryLengthValid(queryStr, minLen)) {
+            pl.tell(PREFIX + tr(pl, "pdb.query.short", { min: minLen }));
+            if (onBack) onBack(pl);
+            return;
+        }
+        let matches = PdbIndex.search(queryStr, mode).map(e => ({ xuid: e.xuid, data: e }));
+        if (matches.length === 0) {
+            pl.tell(PREFIX + tr(pl, "pdb.query.none"));
+            if (onBack) onBack(pl);
+            return;
+        }
+        sendPdbQueryMatches(pl, matches, queryStr, (pl2) => sendPDBSearchForm(pl2, onBack));
+    });
 }
 
-function sendPdbQueryMatches(admin, matches, queryStr) {
-    let fm = mc.newSimpleForm().setTitle(tr(admin, "pdb.query.title", { query: queryStr })).setContent(tr(admin, "pdb.query.desc", { count: matches.length }));
-    matches.forEach(m => {
-        let lastOn = m.data.lastOnlineTime ? new Date(m.data.lastOnlineTime).toLocaleString() : tr(admin, "general.unknown");
-        fm.addButton(tr(admin, "pdb.query.btn", { name: m.data.name, xuid: m.xuid, last: lastOn }));
+function sendPDBListMenu(admin, listType, title, onBack) {
+    let list = PdbIndex.getSorted(listType);
+    if (list.length === 0) {
+        admin.tell(PREFIX + tr(admin, "pdb.list.empty"));
+        if (onBack) onBack(admin);
+        return;
+    }
+    let banLookup = buildActiveBanLookup();
+    sendPagedSimpleForm(admin, {
+        title: title,
+        items: list,
+        pageSize: 15,
+        renderItem: (e, _i, pl) => {
+            let tags = [];
+            tags.push(mc.getPlayer(e.xuid) ? ("§a[" + tr(pl, "general.online") + "]§r") : ("§7[" + tr(pl, "general.offline") + "]§r"));
+            if (banLookup.find(e.xuid, e.name)) tags.push("§c[" + tr(pl, "general.banned") + "]§r");
+            return tr(pl, "pdb.list.item_btn", {
+                name: e.name || e.xuid,
+                tags: tags.join(""),
+                last: fmtTime(e.lastOnlineTime),
+                play: (e.OnlineTime || 0).toFixed(1)
+            });
+        },
+        onSelect: (pl, e) => {
+            let online = mc.getPlayer(e.xuid);
+            let backFn = (pl2) => sendPDBListMenu(pl2, listType, title, onBack);
+            if (online) sendPMTargetMenu(pl, e.xuid, backFn);
+            else sendPMStatusMenuForOffline(pl, e.xuid, pdbGet(e.xuid), backFn);
+        },
+        onBack: onBack || null
     });
+}
+
+function sendPDBMenu(admin, onBack) {
+    let regData = JSON.parse(regDb.read() || '{"total":0,"records":{}}');
+    let records = regData.records || {};
+    let total = Math.max(regData.total || 0, PdbIndex.entries.size);
+    let todayStr = Util.getTodayStr();
+    let todayNew = 0;
+    for (let x in records) {
+        if (records[x].date === todayStr) todayNew++;
+    }
+    let cutoff = Date.now() - 7 * 86400000;
+    let active7 = 0;
+    for (let e of PdbIndex.entries.values()) {
+        if ((e.lastOnlineTime || 0) >= cutoff) active7++;
+    }
+    let onlineCount = mc.getOnlinePlayers().filter(p => !p.isSimulatedPlayer()).length;
+
+    let fm = mc.newSimpleForm()
+        .setTitle(tr(admin, "pdb.info.title"))
+        .setContent(tr(admin, "pdb.menu.desc", { total: total, today: todayNew, active7: active7, online: onlineCount }))
+        .addButton(tr(admin, "pdb.menu.btn.search"))
+        .addButton(tr(admin, "pdb.menu.btn.recent7"))
+        .addButton(tr(admin, "pdb.menu.btn.last_online"))
+        .addButton(tr(admin, "pdb.menu.btn.top_time"))
+        .addButton(tr(admin, "pdb.menu.btn.noted"))
+        .addButton(tr(admin, "pdb.menu.btn.refresh"))
+        .addButton(tr(admin, "pdb.menu.btn.export"));
+    if (onBack) fm.addButton(tr(admin, "general.back"));
+
+    let reopen = (pl) => sendPDBMenu(pl, onBack);
     admin.sendForm(fm, (pl, id) => {
         if (id == null) return;
-        let targetXuid = matches[id].xuid;
-        let targetPlayer = mc.getPlayer(targetXuid);
-        if (targetPlayer) {
-            sendPMTargetMenu(pl, targetPlayer);
-        } else {
-            sendPMStatusMenuForOffline(pl, targetXuid, matches[id].data);
-        }
-    });
-}
-
-function sendPMStatusMenuForOffline(admin, targetXuid, pData) {
-    let fm = mc.newSimpleForm().setTitle(tr(admin, "pm.off.title", { name: pData.name }));
-    let ips = (pData.IPs || []).join(", ");
-    let cids = (pData.clientIDs || []).join(", ");
-    let lastOn = pData.lastOnlineTime ? new Date(pData.lastOnlineTime).toLocaleString() : tr(admin, "general.unknown");
-    let onlineTime = (pData.OnlineTime || 0).toFixed(2);
-
-    fm.setContent(tr(admin, "pm.off.info", { name: pData.name, history: (pData.historyname || []).join(", "), xuid: targetXuid, ips: ips, cids: cids, time: onlineTime, last: lastOn }));
-    fm.addButton(tr(admin, "pm.off.btn.ban"));
-    fm.addButton(tr(admin, "pm.off.btn.money"));
-    fm.addButton(tr(admin, "general.back"));
-
-    admin.sendForm(fm, (pl, id) => {
-        if (id === 0) {
-            let bfm = mc.newCustomForm().setTitle(tr(pl, "pm.off.ban.title"))
-                .addLabel(tr(pl, "pm.off.ban.label", { name: pData.name, xuid: targetXuid }))
-                .addInput(tr(pl, "pm.off.ban.days"), tr(pl, "pm.off.ban.days_ph"))
-                .addInput(tr(pl, "pm.off.ban.reason"), "...", tr(pl, "ban.reason.default"));
-            pl.sendForm(bfm, (pl2, data) => {
-                if (!data) return;
-                let days = parseFloat(data[1]);
-                if (isNaN(days) || days <= 0) days = null;
-                let reason = (data[2] || "").trim();
-                if (reason === "") reason = tr(pl2, "ban.reason.default");
-                processBan(pl2, targetXuid, null, days, reason);
-            });
-        } else if (id === 1) {
-            let mfm = mc.newCustomForm().setTitle(tr(pl, "pm.off.money.title")).addInput(tr(pl, "pm.off.money.input"), "0");
-            pl.sendForm(mfm, (pl2, data) => {
-                if (data) {
-                    let amt = parseInt(data[0]);
-                    if (!isNaN(amt) && amt !== 0) {
-                        let ecoType = config.get("economy").type;
-                        if (ecoType === "llmoney") {
-                            let current = money.get(targetXuid);
-                            money.set(targetXuid, current + amt);
-                            pl2.tell(PREFIX + tr(pl2, "pm.off.money.success_ll"));
-                        } else {
-                            let offDb = JSON.parse(offlineDb.read() || "{}");
-                            if (!offDb[targetXuid]) offDb[targetXuid] = [];
-                            let tm = system.getTimeStr();
-                            offDb[targetXuid].push({
-                                senderName: pl2.realName,
-                                senderXuid: pl2.xuid,
-                                amount: amt,
-                                time: tm,
-                                note: tr(pl2, "pm.off.money.note")
-                            });
-                            offlineDb.write(JSON.stringify(offDb, null, 4));
-                            pl2.tell(PREFIX + tr(pl2, "pm.off.money.success_sb"));
-                        }
-                        csvLog("OfflineMoneyAdmin", pl2.realName, `Adjusted offline money for ${pData.name} by ${amt}`);
-                    }
+        if (onBack && id === 7) { onBack(pl); return; }
+        switch (id) {
+            case 0:
+                sendPDBSearchForm(pl, reopen);
+                break;
+            case 1:
+                sendPDBListMenu(pl, "recent7d", tr(pl, "pdb.list.recent7"), reopen);
+                break;
+            case 2:
+                sendPDBListMenu(pl, "lastOnline", tr(pl, "pdb.list.last_online"), reopen);
+                break;
+            case 3:
+                sendPDBListMenu(pl, "onlineTime", tr(pl, "pdb.list.top_time"), reopen);
+                break;
+            case 4:
+                sendPDBListMenu(pl, "noted", tr(pl, "pdb.list.noted"), reopen);
+                break;
+            case 5: {
+                let rData = JSON.parse(regDb.read() || '{"total":0,"records":{}}');
+                let cnt = Object.keys(rData.records || {}).length;
+                rData.total = cnt;
+                regDb.write(JSON.stringify(rData, null, 4));
+                PdbIndex.build();
+                pl.tell(PREFIX + tr(pl, "pdb.refresh.success", { kv: PdbIndex.entries.size, reg: cnt }));
+                reopen(pl);
+                break;
+            }
+            case 6: {
+                let keys = pdbKV.listKey();
+                let exportObj = {};
+                for (let k of keys) {
+                    let raw = pdbKV.get(k);
+                    if (raw) exportObj[k] = JSON.parse(raw);
                 }
-            });
+                let dir = DIR_PATH + "/export";
+                if (!File.exists(dir)) File.mkdir(dir);
+                let fp = dir + `/playerdatabase_manual_${Util.getTodayStr()}.json`;
+                File.writeTo(fp, JSON.stringify(exportObj, null, 4));
+                pl.tell(PREFIX + tr(pl, "pdb.export.success", { path: fp }));
+                reopen(pl);
+                break;
+            }
         }
     });
 }
 
+function sendPdbQueryMatches(admin, matches, queryStr, onBack) {
+    let banLookup = buildActiveBanLookup();
+    sendPagedSimpleForm(admin, {
+        title: tr(admin, "pdb.query.title", { query: queryStr }),
+        content: tr(admin, "pdb.query.desc", { count: matches.length }),
+        items: matches,
+        pageSize: 15,
+        renderItem: (m, _i, pl) => {
+            let tags = [mc.getPlayer(m.xuid) ? ("§a[" + tr(pl, "general.online") + "]§r") : ("§7[" + tr(pl, "general.offline") + "]§r")];
+            if (banLookup.find(m.xuid, m.data.name)) tags.push("§c[" + tr(pl, "general.banned") + "]§r");
+            return tr(pl, "pdb.query.btn_v2", {
+                name: m.data.name || m.xuid,
+                tags: tags.join(""),
+                xuid: m.xuid,
+                last: fmtTime(m.data.lastOnlineTime),
+                play: (m.data.OnlineTime || 0).toFixed(1)
+            });
+        },
+        onSelect: (pl, m) => {
+            let targetXuid = m.xuid;
+            let targetPlayer = mc.getPlayer(targetXuid);
+            let backFn = (pl2) => sendPdbQueryMatches(pl2, matches, queryStr, onBack);
+            if (targetPlayer) {
+                sendPMTargetMenu(pl, targetXuid, backFn);
+            } else {
+                sendPMStatusMenuForOffline(pl, targetXuid, pdbGet(targetXuid) || m.data, backFn);
+            }
+        },
+        onBack: onBack || null
+    });
+}
 
+function sendPMStatusMenuForOffline(admin, targetXuid, pDataArg, onBack) {
+    let pData = pdbGet(targetXuid) || pDataArg;
+    if (!pData) {
+        admin.tell(PREFIX + tr(admin, "pdb.info.not_found", { target: targetXuid }));
+        if (onBack) onBack(admin);
+        return;
+    }
+
+    let targetName = pData.name || targetXuid;
+    let ips = (pData.IPs || []).join(", ") || tr(admin, "general.none");
+    let cids = (pData.clientIDs || []).join(", ") || tr(admin, "general.none");
+    let history = (pData.historyname || []).join(", ") || tr(admin, "general.none");
+    let lastOn = pData.lastOnlineTime ? fmtTime(pData.lastOnlineTime) : tr(admin, "general.unknown");
+    let regAt = pData.firstJoinTime ? fmtTime(pData.firstJoinTime) : tr(admin, "general.unknown");
+    let onlineTime = (pData.OnlineTime || 0).toFixed(2);
+    let bal = getPlayerBalanceByXuid(targetXuid, null);
+    let offDb = JSON.parse(offlineDb.read() || "{}");
+    let pendingCount = Array.isArray(offDb[targetXuid]) ? offDb[targetXuid].length : 0;
+    let activeBan = findActiveBanByXuidOrName(targetXuid, targetName);
+    let banStatus = activeBan
+        ? tr(admin, "pm.off.ban_status_active", {
+            reason: activeBan.reason || tr(admin, "general.none"),
+            expire: activeBan.expireTime ? fmtTime(activeBan.expireTime) : tr(admin, "general.permanent")
+        })
+        : tr(admin, "pm.off.ban_status_none");
+    let notesCount = Array.isArray(pData.notes) ? pData.notes.length : 0;
+    let banHistCount = Array.isArray(pData.banHistory) ? pData.banHistory.length : 0;
+
+    let fm = mc.newSimpleForm()
+        .setTitle(tr(admin, "pm.off.title", { name: targetName }))
+        .setContent(tr(admin, "pm.off.info_v2", {
+            name: targetName,
+            history: history,
+            xuid: targetXuid,
+            reg: regAt,
+            logins: pData.loginCount || 0,
+            os: pData.lastOs || tr(admin, "general.unknown"),
+            bal: bal === null ? tr(admin, "general.unknown") : bal,
+            pending: pendingCount,
+            ips: ips,
+            cids: cids,
+            time: onlineTime,
+            last: lastOn,
+            banStatus: banStatus,
+            notes: notesCount,
+            banHist: banHistCount
+        }))
+        .addButton(activeBan ? tr(admin, "pm.off.btn.ban_detail") : tr(admin, "pm.off.btn.ban"))
+        .addButton(tr(admin, "pm.off.btn.money"))
+        .addButton(tr(admin, "pm.target.btn.homes", { count: Object.keys(homeDb.get(targetXuid) || {}).length }))
+        .addButton(tr(admin, "pm.target.btn.alts"))
+        .addButton(tr(admin, "pm.target.btn.notes", { count: notesCount }))
+        .addButton(tr(admin, "pm.off.btn.ban_hist", { count: banHistCount }));
+    if (onBack) fm.addButton(tr(admin, "general.back"));
+
+    let reopen = (pl) => sendPMStatusMenuForOffline(pl, targetXuid, pdbGet(targetXuid) || pData, onBack);
+    admin.sendForm(fm, (pl, id) => {
+        if (id == null) return;
+        if (onBack && id === 6) {
+            onBack(pl);
+            return;
+        }
+        switch (id) {
+            case 0:
+                if (activeBan) {
+                    sendBanDetailForm(pl, activeBan.id, reopen);
+                } else {
+                    let bfm = mc.newCustomForm().setTitle(tr(pl, "pm.off.ban.title"))
+                        .addLabel(tr(pl, "pm.off.ban.label", { name: targetName, xuid: targetXuid }))
+                        .addInput(tr(pl, "pm.off.ban.days"), tr(pl, "pm.off.ban.days_ph"))
+                        .addInput(tr(pl, "pm.off.ban.reason"), "...", tr(pl, "ban.reason.default"));
+                    pl.sendForm(bfm, (pl2, data) => {
+                        if (!data) { reopen(pl2); return; }
+                        let days = parseFloat(data[1]);
+                        if (isNaN(days) || days <= 0) days = null;
+                        let reason = (data[2] || "").trim() || tr(pl2, "ban.reason.default");
+                        processBan(pl2, targetXuid, null, days, reason);
+                        reopen(pl2);
+                    });
+                }
+                break;
+            case 1: {
+                let mfm = mc.newCustomForm().setTitle(tr(pl, "pm.off.money.title"))
+                    .addLabel(tr(pl, "pm.off.money.desc", { name: targetName, bal: bal === null ? tr(pl, "general.unknown") : bal }))
+                    .addInput(tr(pl, "pm.off.money.input"), "0")
+                    .addInput(tr(pl, "pm.off.money.note_input"), "", tr(pl, "pm.off.money.note"));
+                pl.sendForm(mfm, (pl2, data) => {
+                    if (data) {
+                        let amt = parseInt(data[1], 10);
+                        let note = (data[2] || "").trim() || tr(pl2, "pm.off.money.note");
+                        if (!isNaN(amt) && amt !== 0) {
+                            let ecoType = config.get("economy").type;
+                            if (ecoType === "llmoney") {
+                                let current = money.get(targetXuid);
+                                money.set(targetXuid, current + amt);
+                                pl2.tell(PREFIX + tr(pl2, "pm.off.money.success_ll"));
+                            } else {
+                                let curOff = JSON.parse(offlineDb.read() || "{}");
+                                if (!curOff[targetXuid]) curOff[targetXuid] = [];
+                                curOff[targetXuid].push({
+                                    senderName: pl2.realName,
+                                    senderXuid: pl2.xuid,
+                                    amount: amt,
+                                    time: system.getTimeStr(),
+                                    note: note
+                                });
+                                offlineDb.write(JSON.stringify(curOff, null, 4));
+                                pl2.tell(PREFIX + tr(pl2, "pm.off.money.success_sb"));
+                            }
+                            csvLog("OfflineMoneyAdmin", pl2.realName, `Adjusted offline money for ${targetName} by ${amt} (Note: ${note})`);
+                        }
+                    }
+                    reopen(pl2);
+                });
+                break;
+            }
+            case 2:
+                sendPMHomesMenu(pl, targetXuid, targetName, reopen);
+                break;
+            case 3:
+                sendPMAltsMenu(pl, targetXuid, targetName, reopen);
+                break;
+            case 4:
+                sendPMNotesMenu(pl, targetXuid, targetName, reopen);
+                break;
+            case 5:
+                sendPMBanHistoryMenu(pl, targetXuid, targetName, reopen);
+                break;
+        }
+    });
+}
 
 function pushOfflineNotify(xuid, senderIdentity, msg) {
     let offDb = JSON.parse(offlineDb.read() || "{}");
@@ -3232,8 +5239,7 @@ ll.export(() => {
 ll.export((xuid) => {
     if (!config.get("playerDatabase") || !config.get("playerDatabase").enabled) return null;
     if (!xuid || typeof xuid !== "string") return null;
-    let raw = pdbKV.get(xuid);
-    let pData = raw ? JSON.parse(raw) : null;
+    let pData = pdbGet(xuid);
     return pData ? (pData.OnlineTime || 0) : 0;
 }, "UEssential", "getOnlineTime");
 
@@ -3250,27 +5256,18 @@ ll.export((queryStr) => {
     let minLen = pDbCfg.queryMinLength || 3;
     if (queryStr.length < minLen) return null;
 
-    let keys = pdbKV.listKey();
-    let matches = [];
-    let lowerQ = queryStr.toLowerCase();
-    for (let k of keys) {
-        let raw = pdbKV.get(k);
-        if (raw) {
-            let d = JSON.parse(raw);
-            if (d.name.toLowerCase().includes(lowerQ) || (d.historyname && d.historyname.some(n => n.toLowerCase().includes(lowerQ)))) {
-                matches.push({ xuid: k, name: d.name, onlineTime: d.OnlineTime || 0 });
-            }
-        }
-    }
-    return matches;
+    return PdbIndex.search(queryStr, "name").map(e => ({
+        xuid: e.xuid,
+        name: e.name,
+        onlineTime: e.OnlineTime || 0
+    }));
 }, "UEssential", "queryPlayers");
 
 ll.export((xuid, field) => {
     if (!config.get("playerDatabase") || !config.get("playerDatabase").enabled) return null;
     if (!xuid || typeof xuid !== "string") return null;
 
-    let raw = pdbKV.get(xuid);
-    let parsed = raw ? JSON.parse(raw) : null;
+    let parsed = pdbGet(xuid);
 
     let regDataStr = regDb.read();
     let regData = regDataStr ? JSON.parse(regDataStr) : null;
@@ -3280,7 +5277,7 @@ ll.export((xuid, field) => {
         name: parsed ? parsed.name : null,
         historyname: parsed && parsed.historyname ? parsed.historyname : [],
         registerDate: regInfo ? (regInfo.date + " " + regInfo.time) : null,
-        lastOnlineTime: parsed && parsed.lastOnlineTime ? new Date(parsed.lastOnlineTime).toLocaleString() : null,
+        lastOnlineTime: parsed && parsed.lastOnlineTime ? fmtTime(parsed.lastOnlineTime) : null,
         IPs: parsed && parsed.IPs ? parsed.IPs : [],
         clientIDs: parsed && parsed.clientIDs ? parsed.clientIDs : [],
         onlineTime: parsed && parsed.OnlineTime ? parsed.OnlineTime : 0
@@ -3305,6 +5302,7 @@ ll.export((targetXuid, targetName, amount, note, senderIdentity, strict) => {
     let targetPlayer = mc.getPlayer(targetXuid);
 
     if (targetPlayer) {
+
         let success = false;
         if (amount > 0) {
             if (Eco.add(targetPlayer, amount)) success = true;
@@ -3321,14 +5319,17 @@ ll.export((targetXuid, targetName, amount, note, senderIdentity, strict) => {
                 targetPlayer.tell(PREFIX + tr(targetPlayer, "api.eco.reduce.online", { amount: Math.abs(amount), sender: senderIdentity, note: note }));
                 csvLog("ApiEcoReduce", senderIdentity, `Reduced ${Math.abs(amount)} from ${targetPlayer.realName} (Note: ${note})`);
             }
+
             pushOfflineNotify(targetXuid, senderIdentity, note);
             return true;
         }
         return false;
     } else {
+
         targetName = targetName || targetXuid;
 
         if (ecoType === "llmoney") {
+
             let success = false;
             if (amount > 0) {
                 if (money.add(targetXuid, amount)) success = true;
@@ -3347,7 +5348,9 @@ ll.export((targetXuid, targetName, amount, note, senderIdentity, strict) => {
             }
             return false;
         } else {
+
             if (strict) {
+
                 let idInfo = data.fromXuid(targetXuid);
                 if (!idInfo || !idInfo.uuid) return false;
                 let uuid = idInfo.uuid;
@@ -3356,6 +5359,7 @@ ll.export((targetXuid, targetName, amount, note, senderIdentity, strict) => {
                 if (currentScore == null || isNaN(currentScore)) currentScore = 0;
 
                 if (amount < 0 && currentScore + amount < 0) {
+
                     return false;
                 }
 
@@ -3371,6 +5375,7 @@ ll.export((targetXuid, targetName, amount, note, senderIdentity, strict) => {
                 }
                 return false;
             } else {
+
                 let offDb = JSON.parse(offlineDb.read() || "{}");
                 if (!offDb[targetXuid]) offDb[targetXuid] = [];
                 offDb[targetXuid].push({
@@ -3387,7 +5392,6 @@ ll.export((targetXuid, targetName, amount, note, senderIdentity, strict) => {
         }
     }
 }, "UEssential", "transferMoneyApi");
-
 
 logger.setTitle("UEssential");
 logger.info("UEssential " + VERSION.join(".") + " 加载成功！已全面强化跨插件API支持与离线经济事务控制列队支持。");
@@ -3410,19 +5414,20 @@ let whRetryCount = 0;
 
 let whCacheBans = { at: 0, data: null };
 let whCacheAudit = { key: "", rows: null, events: null };
-let whCachePlayers = { key: "", at: 0, data: null };
 let whPageCache = null;
+
+function whInvalidateCache(type) {
+    if (type === "bans" || type === "all") whCacheBans = { at: 0, data: null };
+}
 
 function whCfg() {
     return config.get("webhub");
 }
 
-
 function whCall(name, ...args) {
     if (!ll.hasExported(WH_PLATFORM, name)) return null;
     return ll.imports(WH_PLATFORM, name)(...args);
 }
-
 
 function whStripColor(text) {
     return String(text === null || text === undefined ? "" : text).replace(/§[0-9a-zA-Z]/g, "");
@@ -3465,29 +5470,16 @@ function whCost(fn, ...args) {
 }
 
 function whPlayerData(xuid) {
-    let raw = pdbKV.get(xuid);
-    return raw ? JSON.parse(raw) : null;
+    return pdbGet(xuid);
 }
 
 function whBalance(xuid, player) {
-    let eco = config.get("economy");
-    if (eco.type === "llmoney") {
-        return Math.floor(money.get(xuid) || 0);
-    }
-    if (player) {
-        let score = player.getScore(eco.sbName);
-        return Math.floor((typeof score === "number" && !isNaN(score)) ? score : 0);
-    }
-    let idInfo = data.fromXuid(xuid);
-    if (!idInfo || !idInfo.uuid) return null;
-    let offlineScore = mc.getPlayerScore(idInfo.uuid, eco.sbName);
-    return Math.floor((offlineScore === null || isNaN(offlineScore)) ? 0 : offlineScore);
+    return getPlayerBalanceByXuid(xuid, player);
 }
 
 function whForbidden() {
     return JSON.stringify({ status: 403, body: { error: "需要管理员权限" } });
 }
-
 
 function whQueryPublicHomes() {
     let pubHomes = getPubHomes();
@@ -3689,15 +5681,6 @@ function whQueryBans() {
     return data;
 }
 
-function whNameMatch(pData, keyword) {
-    if (pData.name && String(pData.name).toLowerCase().indexOf(keyword) >= 0) return true;
-    let history = pData.historyname || [];
-    for (let name of history) {
-        if (String(name).toLowerCase().indexOf(keyword) >= 0) return true;
-    }
-    return false;
-}
-
 function whQueryPlayers(keyword) {
     let query = String(keyword || "").trim().toLowerCase();
     let dbCfg = config.get("playerDatabase");
@@ -3706,39 +5689,78 @@ function whQueryPlayers(keyword) {
         return { total: 0, items: [], minLength: minLength, message: "关键词至少 " + minLength + " 个字符" };
     }
 
-    let now = Date.now();
-    if (whCachePlayers.data && whCachePlayers.key === query && now - whCachePlayers.at < 60000) {
-        return whCachePlayers.data;
-    }
+    let matched = PdbIndex.search(query, "name");
+    matched.sort(function (a, b) { return (b.OnlineTime || 0) - (a.OnlineTime || 0); });
+    let truncated = matched.length > WH_PLAYER_MAX_ROWS;
+    let banLookup = buildActiveBanLookup();
+    let items = matched.slice(0, WH_PLAYER_MAX_ROWS).map(function (e) {
+        return {
+            name: e.name || "",
+            xuid: whMaskXuid(e.xuid),
+            onlineMinutes: Math.round(e.OnlineTime || 0),
+            lastOnlineAt: whFmtTime(e.lastOnlineTime),
+            historyNames: e.historyname || [],
+            online: !!mc.getPlayer(e.xuid),
+            banned: !!banLookup.find(e.xuid, e.name),
+            notesCount: e.notesCount || 0,
+            lastOs: e.lastOs || ""
+        };
+    });
 
-    let keys = pdbKV.listKey();
-    let items = [];
-    for (let xuid of keys) {
-        if (items.length >= WH_PLAYER_MAX_ROWS) break;
-        let raw = pdbKV.get(xuid);
-        if (!raw) continue;
-        if (raw.toLowerCase().indexOf(query) < 0) continue;
-        let pData = JSON.parse(raw);
-        if (!whNameMatch(pData, query)) continue;
-        items.push({
-            name: pData.name || "",
-            xuid: whMaskXuid(xuid),
-            onlineMinutes: Math.round(pData.OnlineTime || 0),
-            lastOnlineAt: whFmtTime(pData.lastOnlineTime),
-            historyNames: pData.historyname || []
-        });
-    }
-
-    items.sort(function (a, b) { return b.onlineMinutes - a.onlineMinutes; });
-
-    let data = {
+    return {
         total: items.length,
         items: items,
-        truncated: items.length >= WH_PLAYER_MAX_ROWS,
+        truncated: truncated,
         minLength: minLength
     };
-    whCachePlayers = { key: query, at: now, data: data };
-    return data;
+}
+
+function whQueryPlayerDetail(name) {
+    let targetName = String(name || "").trim();
+    if (!targetName) return { status: 400, body: { error: "请提供玩家名" } };
+    let target = whFindPlayerExact(targetName);
+    if (!target) return { status: 404, body: { error: "未找到该玩家档案" } };
+
+    let xuid = target.xuid;
+    let pData = pdbGet(xuid);
+    let onlinePlayer = mc.getPlayer(xuid);
+    let records = regDb.get("records") || {};
+    let regRec = records[xuid] || null;
+    let homes = homeDb.get(xuid) || {};
+    let pubHomes = getPubHomes();
+    let published = 0;
+    for (let key in pubHomes) {
+        if (pubHomes[key] && pubHomes[key].publisherXuid === xuid) published++;
+    }
+    let activeBan = findActiveBanByXuidOrName(xuid, target.name);
+    let alts = PdbIndex.findAlts(xuid);
+    let eco = config.get("economy");
+
+    return {
+        name: pData ? pData.name : target.name,
+        online: !!onlinePlayer,
+        registerAt: regRec ? (regRec.date + " " + regRec.time) : (pData && pData.firstJoinTime ? whFmtTime(pData.firstJoinTime) : null),
+        onlineMinutes: pData ? Math.round(pData.OnlineTime || 0) : 0,
+        lastOnlineAt: whFmtTime(pData ? pData.lastOnlineTime : null),
+        loginCount: pData ? (pData.loginCount || 0) : 0,
+        lastOs: pData ? (pData.lastOs || "") : "",
+        historyNames: (pData && pData.historyname) ? pData.historyname : [],
+        homeCount: Object.keys(homes).length,
+        publicHomeCount: published,
+        balance: whBalance(xuid, onlinePlayer),
+        economy: eco.type === "llmoney" ? "LLMoney" : ("计分板 " + eco.sbName),
+        banned: !!activeBan,
+        banReason: activeBan ? (activeBan.reason || "") : "",
+        banExpireAt: activeBan ? (activeBan.expireTime ? whFmtTime(activeBan.expireTime) : "永久") : "",
+        altIpCount: alts.sameIp.length,
+        altCidCount: alts.sameCid.length,
+        notes: (pData && Array.isArray(pData.notes)) ? pData.notes : [],
+        banHistory: (pData && Array.isArray(pData.banHistory)) ? pData.banHistory : []
+    };
+}
+
+function whQueryExemptIps() {
+    return { items: getExemptIps() };
 }
 
 function whAuditDates() {
@@ -3857,9 +5879,9 @@ function whQueryWords() {
     return { enabled: !!cfg.enabled, words: cfg.words || [] };
 }
 
-
 function whFindPlayerExact(name) {
-    let lower = String(name).toLowerCase();
+    let lower = String(name).trim().toLowerCase();
+    if (!lower) return null;
 
     let online = mc.getOnlinePlayers();
     for (let player of online) {
@@ -3868,18 +5890,8 @@ function whFindPlayerExact(name) {
         }
     }
 
-    let keys = pdbKV.listKey();
-    for (let xuid of keys) {
-        let raw = pdbKV.get(xuid);
-        if (!raw) continue;
-        if (raw.toLowerCase().indexOf(lower) < 0) continue;
-        let pData = JSON.parse(raw);
-        if (String(pData.name).toLowerCase() === lower) return { xuid: xuid, name: pData.name };
-        let history = pData.historyname || [];
-        for (let oldName of history) {
-            if (String(oldName).toLowerCase() === lower) return { xuid: xuid, name: pData.name };
-        }
-    }
+    let entry = PdbIndex.findExactName(name);
+    if (entry) return { xuid: entry.xuid, name: entry.name };
     return null;
 }
 
@@ -3898,11 +5910,11 @@ function whActNoticeSet(body, acc) {
 function whActBanAdd(body, acc) {
     let name = String(body.name || "").trim();
     let reason = String(body.reason || "").trim().slice(0, 200);
-    let days = parseInt(body.days, 10);
+    let days = (body.days === "" || body.days === null || body.days === undefined) ? 0 : parseInt(body.days, 10);
 
     if (!name) return { status: 400, body: { error: "请填写玩家名" } };
-    if (!isFinite(days) || days < 1 || days > 3650) {
-        return { status: 400, body: { error: "封禁天数需在 1 到 3650 之间" } };
+    if (!isFinite(days) || days < 0 || days > 3650) {
+        return { status: 400, body: { error: "封禁天数需为 0 (永久) 或 1 到 3650 之间" } };
     }
 
     let target = whFindPlayerExact(name);
@@ -3911,15 +5923,26 @@ function whActBanAdd(body, acc) {
         return { status: 409, body: { error: "该玩家已在封禁中" } };
     }
 
-    addLocalBan({ xuid: target.xuid, name: target.name }, reason, days);
-    whCacheBans = { at: 0, data: null };
+    let banDays = days === 0 ? null : days;
+    let info = { xuid: [target.xuid], name: [target.name], ip: [], clientId: [] };
+    let pData = pdbGet(target.xuid);
+    if (pData) {
+        if (pData.name && !info.name.includes(pData.name)) info.name.push(pData.name);
+        (pData.historyname || []).forEach(n => { if (!info.name.includes(n)) info.name.push(n); });
+        (pData.IPs || []).forEach(ip => { if (!isExemptIp(ip) && !info.ip.includes(ip)) info.ip.push(ip); });
+        (pData.clientIDs || []).forEach(cid => { if (!info.clientId.includes(cid)) info.clientId.push(cid); });
+    }
+
+    addLocalBan(info, reason, banDays);
+    let opName = acc.playerName || acc.username || "WebAdmin";
+    appendBanHistory([target.xuid], "BAN", opName, banDays, reason);
 
     let online = mc.getPlayer(target.xuid);
     if (online) {
         online.kick(tr(online, "ban.kick.local", { reason: reason || tr(online, "ban.reason.default") }));
     }
 
-    csvLog("WebAction", acc.playerName || acc.username || "?", "ban.add " + target.name + " " + days + "d (" + reason + ")");
+    csvLog("WebAction", opName, "ban.add " + target.name + " " + (banDays ? banDays + "d" : "forever") + " (" + reason + ")");
     return { ok: true, name: target.name };
 }
 
@@ -3927,17 +5950,63 @@ function whActBanUnban(body, acc) {
     let id = String(body.id || "");
     if (!id) return { status: 400, body: { error: "缺少封禁记录 ID" } };
 
-    let bans = banDb.get("list") || [];
-    for (let i = 0; i < bans.length; i++) {
-        if (bans[i].id !== id) continue;
-        let names = (bans[i].names || []).join("/");
-        bans.splice(i, 1);
-        banDb.set("list", bans);
-        whCacheBans = { at: 0, data: null };
-        csvLog("WebAction", acc.playerName || acc.username || "?", "ban.unban " + names);
-        return { ok: true, names: names };
+    let opName = acc.playerName || acc.username || "WebAdmin";
+    let res = unbanById(id, opName);
+    if (res.ok) {
+        csvLog("WebAction", opName, "ban.unban " + res.namesStr);
+        return { ok: true, names: res.namesStr };
     }
     return { status: 404, body: { error: "这条封禁记录不存在，可能已过期或已被解除" } };
+}
+
+function whActBanExempt(body, acc, isAdd) {
+    let rule = String(body.rule || "").trim();
+    if (!rule) return { status: 400, body: { error: "请填写 IP 或 CIDR 网段" } };
+    let opName = acc.playerName || acc.username || "WebAdmin";
+    if (isAdd) {
+        let res = addExemptIp(rule, opName);
+        if (!res.ok) {
+            if (res.reason === "duplicate") return { status: 409, body: { error: "该排除规则已存在" } };
+            return { status: 400, body: { error: "IP 或 CIDR 格式无效（例：127.0.0.1 或 192.168.0.0/16）" } };
+        }
+        csvLog("WebAction", opName, "ban_exempt.add " + res.rule);
+        return { ok: true, rule: res.rule, total: res.total };
+    } else {
+        let res = removeExemptIp(rule, opName);
+        if (!res.ok) return { status: 404, body: { error: "名单中没有这条规则" } };
+        csvLog("WebAction", opName, "ban_exempt.remove " + res.rule);
+        return { ok: true, rule: res.rule, total: res.total };
+    }
+}
+
+function whActPlayerNote(body, acc, isAdd) {
+    let name = String(body.name || "").trim();
+    if (!name) return { status: 400, body: { error: "缺少玩家名" } };
+    let target = whFindPlayerExact(name);
+    if (!target) return { status: 404, body: { error: "玩家不存在" } };
+    let pData = pdbGet(target.xuid);
+    if (!pData) return { status: 404, body: { error: "玩家档案尚未初始化" } };
+    if (!Array.isArray(pData.notes)) pData.notes = [];
+    let opName = acc.playerName || acc.username || "WebAdmin";
+
+    if (isAdd) {
+        let text = String(body.text || "").trim();
+        if (!text) return { status: 400, body: { error: "备注内容不能为空" } };
+        if (text.length > 200) return { status: 400, body: { error: "备注不能超过 200 个字符" } };
+        pData.notes.unshift({ time: fmtTime(Date.now()), operator: opName, text: text });
+        pdbSet(target.xuid, pData);
+        csvLog("WebAction", opName, "player_note.add " + target.name + ": " + text);
+        return { ok: true, total: pData.notes.length };
+    } else {
+        let idx = parseInt(body.index, 10);
+        if (isNaN(idx) || idx < 0 || idx >= pData.notes.length) {
+            return { status: 404, body: { error: "该条备注不存在" } };
+        }
+        let removed = pData.notes.splice(idx, 1)[0];
+        pdbSet(target.xuid, pData);
+        csvLog("WebAction", opName, "player_note.remove " + target.name + ": " + (removed ? removed.text : ""));
+        return { ok: true, total: pData.notes.length };
+    }
 }
 
 function whActWordFilter(body, acc, isAdd) {
@@ -3972,12 +6041,15 @@ function whHandleAction(name, body, acc, isAdmin) {
     if (name === "notice_set") return JSON.stringify(whActNoticeSet(body, acc));
     if (name === "ban_add") return JSON.stringify(whActBanAdd(body, acc));
     if (name === "ban_unban") return JSON.stringify(whActBanUnban(body, acc));
+    if (name === "ban_exempt_add") return JSON.stringify(whActBanExempt(body, acc, true));
+    if (name === "ban_exempt_remove") return JSON.stringify(whActBanExempt(body, acc, false));
+    if (name === "player_note_add") return JSON.stringify(whActPlayerNote(body, acc, true));
+    if (name === "player_note_remove") return JSON.stringify(whActPlayerNote(body, acc, false));
     if (name === "wordfilter_add") return JSON.stringify(whActWordFilter(body, acc, true));
     if (name === "wordfilter_remove") return JSON.stringify(whActWordFilter(body, acc, false));
 
     return JSON.stringify({ status: 404, body: { error: "未声明的动作：" + name } });
 }
-
 
 function whDispatch(reqJson) {
     let req;
@@ -4018,6 +6090,16 @@ function whDispatch(reqJson) {
         return JSON.stringify(whQueryPlayers((req.query || {}).q));
     }
 
+    if (path === "admin.player_detail") {
+        if (!isAdmin) return whForbidden();
+        return JSON.stringify(whQueryPlayerDetail((req.query || {}).name));
+    }
+
+    if (path === "admin.exempt_ips") {
+        if (!isAdmin) return whForbidden();
+        return JSON.stringify(whQueryExemptIps());
+    }
+
     if (path === "admin.audit") {
         if (!isAdmin) return whForbidden();
         let query = req.query || {};
@@ -4031,7 +6113,6 @@ function whDispatch(reqJson) {
 
     return JSON.stringify({ status: 404, body: { error: "未知接口：" + path } });
 }
-
 
 const WH_CSS = `
 body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
@@ -4259,7 +6340,7 @@ const WH_BODY_ADMIN = `
   <div class="card">
     <div class="bar">
       <input id="banName" placeholder="玩家名" style="width:130px">
-      <input id="banDays" placeholder="天数" value="7" style="width:70px">
+      <input id="banDays" placeholder="天数 (0=永久)" value="7" style="width:105px">
       <input id="banReason" placeholder="原因（可选）" style="flex:1;min-width:130px">
       <button class="primary" id="banBtn">封禁</button>
     </div>
@@ -4267,6 +6348,17 @@ const WH_BODY_ADMIN = `
     <tbody id="banTb"></tbody></table>
     <div class="err" id="banErr" style="display:none"></div>
     <div class="ok" id="banOk" style="display:none"></div>
+  </div>
+  <div class="card">
+    <div style="font-weight:500;margin-bottom:8px">排除 IP / 网段管理（封禁豁免）</div>
+    <div class="bar">
+      <input id="exInput" placeholder="输入精确 IP 或 CIDR 网段，如 127.0.0.1 或 192.168.0.0/16" style="flex:1;min-width:200px">
+      <button class="primary" id="exBtn">添加排除规则</button>
+    </div>
+    <div id="exList" style="margin-bottom:6px"></div>
+    <div class="err" id="exErr" style="display:none"></div>
+    <div class="ok" id="exOk" style="display:none"></div>
+    <div class="tip">命中名单的 IP 不参与封禁判定，也不会写入封禁记录；支持 IPv4 与 IPv6。</div>
   </div>
 </div>
 
@@ -4276,11 +6368,12 @@ const WH_BODY_ADMIN = `
       <input id="pq" placeholder="输入名字片段（至少 3 个字符）" style="flex:1;min-width:180px">
       <button class="primary" id="pBtn">检索</button>
     </div>
-    <table><thead><tr><th>玩家</th><th class="n">累计在线</th><th>最后上线</th><th class="mono">XUID</th></tr></thead>
+    <table><thead><tr><th>玩家</th><th class="n">累计在线</th><th>最后上线</th><th>设备 / 备注</th><th></th></tr></thead>
     <tbody id="pTb"></tbody></table>
     <div class="err" id="pErr" style="display:none"></div>
     <div class="tip" id="pTip"></div>
   </div>
+  <div class="card" id="pDetail" style="display:none"></div>
 </div>
 
 <div id="panel-audit" style="display:none">
@@ -4335,12 +6428,48 @@ function show(name){
     document.getElementById("tab-"+k).className="tab"+(k===name?" on":"");
     document.getElementById("panel-"+k).style.display=(k===name?"block":"none");
   });
-  if(name==="bans")loadBans();
+  if(name==="bans"){loadBans();loadExempts();}
   if(name==="audit")loadAudit();
   if(name==="notice")loadNotice();
   if(name==="words")loadWords();
 }
 TABS.forEach(function(k){document.getElementById("tab-"+k).onclick=function(){show(k);};});
+
+async function loadExempts(){
+  hide("exErr");
+  try{
+    var d=await call("admin.exempt_ips");
+    var wrap=document.getElementById("exList");
+    var list=d.items||[];
+    if(!list.length){ wrap.innerHTML="<span class='muted'>暂无排除规则</span>"; return; }
+    wrap.innerHTML=list.map(function(r){
+      return "<span class='pill mono'>"+esc(r)+"<a data-r='"+esc(r)+"'>×</a></span>";
+    }).join("");
+    Array.prototype.forEach.call(wrap.querySelectorAll("a[data-r]"),function(a){
+      a.onclick=function(){
+        var rule=a.getAttribute("data-r");
+        twice(a,"×",async function(){
+          hide("exErr");hide("exOk");
+          try{ await act("ban_exempt_remove",{rule:rule}); box("exOk","已移除规则 "+rule,"ok"); loadExempts(); }
+          catch(e){ box("exErr",errText(e)); }
+        });
+      };
+    });
+  }catch(e){ box("exErr",errText(e)); }
+}
+
+document.getElementById("exBtn").onclick=async function(){
+  var input=document.getElementById("exInput");
+  var rule=input.value.trim();
+  if(!rule){ box("exErr","请填写 IP 或 CIDR 网段"); return; }
+  hide("exErr");hide("exOk");
+  try{
+    await act("ban_exempt_add",{rule:rule});
+    input.value="";
+    box("exOk","已添加规则 "+rule,"ok");
+    loadExempts();
+  }catch(e){ box("exErr",errText(e)); }
+};
 
 async function loadBans(){
   hide("banErr");
@@ -4372,10 +6501,11 @@ document.getElementById("banBtn").onclick=function(){
   twice(btn,"封禁",async function(){
     hide("banOk");hide("banErr");
     var name=document.getElementById("banName").value.trim();
-    var days=parseInt(document.getElementById("banDays").value,10);
+    var daysRaw=document.getElementById("banDays").value.trim();
+    var days=daysRaw===""?0:parseInt(daysRaw,10);
     var reason=document.getElementById("banReason").value.trim();
     if(!name){ box("banErr","请填写玩家名"); return; }
-    if(!(days>=1)){ box("banErr","天数需要大于 0"); return; }
+    if(isNaN(days)||days<0){ box("banErr","天数需为 0 (永久) 或正整数"); return; }
     try{
       await act("ban_add",{name:name,days:days,reason:reason});
       box("banOk","已封禁 "+name,"ok");
@@ -4385,20 +6515,91 @@ document.getElementById("banBtn").onclick=function(){
   });
 };
 
+var curPlayerDetail="";
+async function openPlayerDetail(name){
+  curPlayerDetail=name;
+  var boxEl=document.getElementById("pDetail");
+  boxEl.style.display="block";
+  boxEl.innerHTML="<div class='muted'>加载玩家详情中…</div>";
+  try{
+    var d=await call("admin.player_detail",{query:{name:name}});
+    var statusPill=d.online?"<span class='pill'>在线</span>":"<span class='pill'>离线</span>";
+    var banPill=d.banned?"<span class='pill' style='background:#5f2323'>封禁中</span>":"";
+    var notesHtml=(d.notes&&d.notes.length)?d.notes.map(function(n,idx){
+      return "<div style='padding:6px 0;border-bottom:1px solid var(--line,#232c38);display:flex;justify-content:space-between;gap:8px'>"
+        +"<div><div>"+esc(n.text)+"</div><div class='muted' style='font-size:12px'>"+esc(n.time)+" · "+esc(n.operator)+"</div></div>"
+        +"<button class='mini' data-nidx='"+idx+"'>删除</button></div>";
+    }).join(""):"<div class='muted'>暂无管理员备注</div>";
+    var histHtml=(d.banHistory&&d.banHistory.length)?d.banHistory.slice(0,5).map(function(h){
+      return "<div class='muted' style='font-size:12px'>["+esc(h.action)+"] "+esc(h.time)+" · "+esc(h.operator)+" · "+(h.days?esc(h.days)+"天":"永久")+" · "+esc(h.reason||"无")+"</div>";
+    }).join(""):"<div class='muted'>无历史记录</div>";
+    boxEl.innerHTML="<div class='bar' style='justify-content:space-between'>"
+      +"<div><b>"+esc(d.name)+"</b> "+statusPill+banPill+"</div>"
+      +"<div><button class='mini' id='pdBanGo'>去封禁</button></div></div>"
+      +"<div class='dl' style='margin-bottom:12px'>"
+      +"<div class='k'>注册时间</div><div>"+esc(d.registerAt||"未知")+"</div>"
+      +"<div class='k'>累计在线</div><div>"+num(d.onlineMinutes)+" 分钟 (登录 "+num(d.loginCount)+" 次)</div>"
+      +"<div class='k'>最后上线</div><div>"+esc(d.lastOnlineAt||"-")+"</div>"
+      +"<div class='k'>最后设备</div><div>"+esc(d.lastOs||"未知")+"</div>"
+      +"<div class='k'>当前余额</div><div>"+num(d.balance)+" ("+esc(d.economy)+")</div>"
+      +"<div class='k'>家园数量</div><div>"+num(d.homeCount)+" 个 (公开 "+num(d.publicHomeCount)+" 个)</div>"
+      +"<div class='k'>关联账号</div><div>同公网 IP "+num(d.altIpCount)+" 个 / 同设备 "+num(d.altCidCount)+" 个</div>"
+      +"<div class='k'>封禁状态</div><div>"+(d.banned?esc((d.banReason||"无理由")+" · 到期 "+(d.banExpireAt||"永久")):"正常")+"</div>"
+      +"<div class='k'>曾用名</div><div>"+((d.historyNames&&d.historyNames.length)?esc(d.historyNames.join(" / ")):"无")+"</div>"
+      +"</div>"
+      +"<div style='font-weight:500;margin:8px 0 6px'>管理员备注</div>"
+      +"<div class='bar'><input id='pdNoteIn' placeholder='输入备注（最多200字）' style='flex:1;min-width:160px'><button class='primary' id='pdNoteBtn'>添加备注</button></div>"
+      +"<div id='pdNotesWrap' style='margin-bottom:10px'>"+notesHtml+"</div>"
+      +"<div class='err' id='pdErr' style='display:none'></div><div class='ok' id='pdOk' style='display:none'></div>"
+      +"<div style='font-weight:500;margin:10px 0 4px'>最近处罚历史</div>"+histHtml;
+
+    document.getElementById("pdBanGo").onclick=function(){
+      document.getElementById("banName").value=d.name;
+      show("bans");
+    };
+    document.getElementById("pdNoteBtn").onclick=async function(){
+      var txt=document.getElementById("pdNoteIn").value.trim();
+      if(!txt){ box("pdErr","请填写备注内容"); return; }
+      hide("pdErr");hide("pdOk");
+      try{ await act("player_note_add",{name:d.name,text:txt}); openPlayerDetail(d.name); }
+      catch(e){ box("pdErr",errText(e)); }
+    };
+    Array.prototype.forEach.call(boxEl.querySelectorAll("button[data-nidx]"),function(b){
+      b.onclick=function(){
+        var idx=parseInt(b.getAttribute("data-nidx"),10);
+        twice(b,"删除",async function(){
+          hide("pdErr");hide("pdOk");
+          try{ await act("player_note_remove",{name:d.name,index:idx}); openPlayerDetail(d.name); }
+          catch(e){ box("pdErr",errText(e)); }
+        });
+      };
+    });
+  }catch(e){
+    boxEl.innerHTML="<div class='err'>"+esc(errText(e))+"</div>";
+  }
+}
+
 document.getElementById("pBtn").onclick=async function(){
   hide("pErr");
+  document.getElementById("pDetail").style.display="none";
   var q=document.getElementById("pq").value.trim();
   var tb=document.getElementById("pTb");
   try{
     var d=await call("admin.players",{query:{q:q}});
     document.getElementById("pTip").textContent=d.truncated?"结果较多，只显示前 20 条":"";
-    if(d.message){ tb.innerHTML="<tr><td colspan='4' class='empty'>"+esc(d.message)+"</td></tr>"; return; }
-    if(!d.items||!d.items.length){ tb.innerHTML="<tr><td colspan='4' class='empty'>没有匹配的玩家</td></tr>"; return; }
+    if(d.message){ tb.innerHTML="<tr><td colspan='5' class='empty'>"+esc(d.message)+"</td></tr>"; return; }
+    if(!d.items||!d.items.length){ tb.innerHTML="<tr><td colspan='5' class='empty'>没有匹配的玩家</td></tr>"; return; }
     tb.innerHTML=d.items.map(function(p){
       var hist=(p.historyNames&&p.historyNames.length)?"<div class='muted'>曾用名 "+esc(p.historyNames.join(" / "))+"</div>":"";
-      return "<tr><td>"+esc(p.name)+hist+"</td><td class='n'>"+num(p.onlineMinutes)+" 分钟</td>"
-        +"<td class='muted'>"+esc(p.lastOnlineAt||"-")+"</td><td class='mono muted'>"+esc(p.xuid)+"</td></tr>";
+      var tags=(p.online?" <span class='pill'>在线</span>":"")+(p.banned?" <span class='pill' style='background:#5f2323'>封禁</span>":"");
+      var extra=(p.lastOs?esc(p.lastOs):"未知")+" · 备注 "+num(p.notesCount||0);
+      return "<tr><td>"+esc(p.name)+tags+hist+"</td><td class='n'>"+num(p.onlineMinutes)+" 分钟</td>"
+        +"<td class='muted'>"+esc(p.lastOnlineAt||"-")+"</td><td class='muted'>"+extra+"</td>"
+        +"<td><button class='mini' data-pname='"+esc(p.name)+"'>详情</button></td></tr>";
     }).join("");
+    Array.prototype.forEach.call(tb.querySelectorAll("button[data-pname]"),function(b){
+      b.onclick=function(){ openPlayerDetail(b.getAttribute("data-pname")); };
+    });
   }catch(e){ box("pErr",errText(e)); }
 };
 
@@ -4523,7 +6724,6 @@ function whPushPages() {
     return ok;
 }
 
-
 function whMeta() {
     return {
         ns: WH_NS,
@@ -4543,6 +6743,10 @@ function whMeta() {
             { name: "notice_set", title: "修改公告", role: "admin", params: { content: "string" } },
             { name: "ban_add", title: "封禁玩家", role: "admin", params: { name: "string", days: "number", reason: "string" } },
             { name: "ban_unban", title: "解除封禁", role: "admin", params: { id: "string" } },
+            { name: "ban_exempt_add", title: "添加排除IP", role: "admin", params: { rule: "string" } },
+            { name: "ban_exempt_remove", title: "删除排除IP", role: "admin", params: { rule: "string" } },
+            { name: "player_note_add", title: "添加玩家备注", role: "admin", params: { name: "string", text: "string" } },
+            { name: "player_note_remove", title: "删除玩家备注", role: "admin", params: { name: "string", index: "number" } },
             { name: "wordfilter_add", title: "添加敏感词", role: "admin", params: { word: "string" } },
             { name: "wordfilter_remove", title: "删除敏感词", role: "admin", params: { word: "string" } }
         ]
