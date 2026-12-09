@@ -19,6 +19,7 @@
     "general.gm.2": "Adventure Mode",
     "general.gm.6": "Spectator Mode",
     "general.gm.unknown": "Unknown Mode",
+    "lang.name": "English",
     "lang.switched": "Language switched to {lang}",
     "lang.title": "Switch Language",
     "lang.desc": "Please select your preferred language:",
@@ -498,5 +499,7 @@
     "pdb.info.usage": "Usage: /pdb info <PlayerName or XUID>",
     "pdb.console.info": "Player Profile: {name} ({xuid})\nStatus: {status} | Ban: {ban} | Balance: {bal}\nPlaytime: {play}m | Logins: {logins} | OS: {os}\nLast Online: {last} | Linked Alts: IP={ipCount}, Device={cidCount}",
     "api.eco.add.online": "§aYou received a system grant via API!\n§eAmount: §a{amount}\n§eOperator: §b{sender}\n§eNote: §f{note}",
-    "api.eco.reduce.online": "§cSystem deducted funds via API!\n§eAmount: §c{amount}\n§eOperator: §b{sender}\n§eNote: §f{note}"
+    "api.eco.reduce.online": "§cSystem deducted funds via API!\n§eAmount: §c{amount}\n§eOperator: §b{sender}\n§eNote: §f{note}",
+    "uessential.reload.success": "§aPlugin configs and data reloaded ({langs} language files loaded). §7Note: module command toggles and WebHub site registration still require a server restart.",
+    "uessential.reload.fail_config": "§cReload failed: config.json has a syntax error ({err}). Current runtime config was kept."
 }

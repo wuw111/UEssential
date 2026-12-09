@@ -19,6 +19,7 @@
     "general.gm.2": "Приключение",
     "general.gm.6": "Режим наблюдателя",
     "general.gm.unknown": "Неизвестный режим",
+    "lang.name": "Русский",
     "lang.switched": "Язык переключён на {lang} / Language switched to {lang}",
     "lang.title": "Смена языка / Switch Language",
     "lang.desc": "Пожалуйста, выберите предпочитаемый язык:\nPlease select your preferred language:",
@@ -498,5 +499,7 @@
     "pdb.info.usage": "Использование: /pdb info <имя игрока или XUID>",
     "pdb.console.info": "Профиль игрока: {name} ({xuid})\nСтатус: {status} | Бан: {ban} | Баланс: {bal}\nВремя в игре: {play}м | Входов: {logins} | ОС: {os}\nПоследний вход: {last} | Связанные аккаунты: IP={ipCount}, устр.={cidCount}",
     "api.eco.add.online": "§aВы получили начисление через системный API!\n§eСумма: §a{amount}\n§eИнициатор: §b{sender}\n§eСообщение: §f{note}",
-    "api.eco.reduce.online": "§cСистема списала часть ваших средств через API!\n§eСумма: §c{amount}\n§eИнициатор: §b{sender}\n§eСообщение: §f{note}"
+    "api.eco.reduce.online": "§cСистема списала часть ваших средств через API!\n§eСумма: §c{amount}\n§eИнициатор: §b{sender}\n§eСообщение: §f{note}",
+    "uessential.reload.success": "§aКонфигурация и данные плагина перезагружены (загружено языковых файлов: {langs}). §7Прим.: переключение команд модулей и регистрация WebHub требуют перезапуска сервера.",
+    "uessential.reload.fail_config": "§cОшибка перезагрузки: синтаксическая ошибка в config.json ({err}). Текущие настройки сохранены."
 }

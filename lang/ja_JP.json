@@ -19,6 +19,7 @@
     "general.gm.2": "アドベンチャーモード",
     "general.gm.6": "スペクテイターモード",
     "general.gm.unknown": "不明なモード",
+    "lang.name": "日本語",
     "lang.switched": "言語を {lang} に切り替えました / Language switched to {lang}",
     "lang.title": "言語の切り替え / Switch Language",
     "lang.desc": "希望する言語を選択してください：\nPlease select your preferred language:",
@@ -498,5 +499,7 @@
     "pdb.info.usage": "使用法: /pdb info <プレイヤー名またはXUID>",
     "pdb.console.info": "プレイヤー情報: {name} ({xuid})\n状態: {status} | BAN: {ban} | 残高: {bal}\nオンライン時間: {play}m | ログイン回数: {logins} | OS: {os}\n最終ログイン: {last} | 関連サブ垢: IP={ipCount}, 端末={cidCount}",
     "api.eco.add.online": "§aシステム API 経由の支給金を受け取りました！\n§e金額: §a{amount}\n§e操作者: §b{sender}\n§eメッセージ: §f{note}",
-    "api.eco.reduce.online": "§cシステム API 経由で資金の一部が差し引かれました！\n§e金額: §c{amount}\n§e操作者: §b{sender}\n§eメッセージ: §f{note}"
+    "api.eco.reduce.online": "§cシステム API 経由で資金の一部が差し引かれました！\n§e金額: §c{amount}\n§e操作者: §b{sender}\n§eメッセージ: §f{note}",
+    "uessential.reload.success": "§aプラグインの設定とデータを再読み込みしました（{langs} 個の言語ファイルを読み込み済み）。§7注：モジュールコマンドの有効/無効やWebHub登録の変更はサーバー再起動が必要です。",
+    "uessential.reload.fail_config": "§c再読み込み失敗：config.json に構文エラーがあります（{err}）。現在の実行設定を維持しました。"
 }

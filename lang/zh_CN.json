@@ -19,6 +19,7 @@
     "general.gm.2": "冒险模式",
     "general.gm.6": "旁观模式",
     "general.gm.unknown": "未知模式",
+    "lang.name": "简体中文",
     "lang.switched": "已切换语言至 {lang} / Language switched to {lang}",
     "lang.title": "切换语言 / Switch Language",
     "lang.desc": "请选择您的偏好语言：\nPlease select your preferred language:",
@@ -498,5 +499,7 @@
     "pdb.info.usage": "用法: /pdb info <玩家名或XUID>",
     "pdb.console.info": "玩家档案: {name} ({xuid})\n状态: {status} | 封禁: {ban} | 余额: {bal}\n在线时长: {play}m | 登录次数: {logins} | OS: {os}\n最后上线: {last} | 关联小号: IP={ipCount}, 设备={cidCount}",
     "api.eco.add.online": "§a您收到了一笔通过系统 API 下发的拨款！\n§e金额: §a{amount}\n§e操作方: §b{sender}\n§e留言: §f{note}",
-    "api.eco.reduce.online": "§c系统通过 API 扣除了您的部分资金！\n§e金额: §c{amount}\n§e操作方: §b{sender}\n§e留言: §f{note}"
+    "api.eco.reduce.online": "§c系统通过 API 扣除了您的部分资金！\n§e金额: §c{amount}\n§e操作方: §b{sender}\n§e留言: §f{note}",
+    "uessential.reload.success": "§a插件配置与数据已重载完成（已加载 {langs} 个语言文件）。§7注：模块命令开关与网页站点注册变更仍需重启服务端生效。",
+    "uessential.reload.fail_config": "§c重载失败：config.json 存在语法错误（{err}），已保留当前运行配置。"
 }

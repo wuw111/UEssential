@@ -19,6 +19,7 @@
     "general.gm.2": "冒險模式",
     "general.gm.6": "旁觀模式",
     "general.gm.unknown": "未知模式",
+    "lang.name": "繁體中文",
     "lang.switched": "已切換語言至 {lang} / Language switched to {lang}",
     "lang.title": "切換語言 / Switch Language",
     "lang.desc": "請選擇您的偏好語言：\nPlease select your preferred language:",
@@ -498,5 +499,7 @@
     "pdb.info.usage": "用法: /pdb info <玩家名稱或XUID>",
     "pdb.console.info": "玩家檔案: {name} ({xuid})\n狀態: {status} | 封鎖: {ban} | 餘額: {bal}\n線上時長: {play}m | 登入次數: {logins} | OS: {os}\n最後上線: {last} | 關聯分身: IP={ipCount}, 裝置={cidCount}",
     "api.eco.add.online": "§a您收到了一筆透過系統 API 下發的撥款！\n§e金額: §a{amount}\n§e操作方: §b{sender}\n§e留言: §f{note}",
-    "api.eco.reduce.online": "§c系統透過 API 扣除了您的部分資金！\n§e金額: §c{amount}\n§e操作方: §b{sender}\n§e留言: §f{note}"
+    "api.eco.reduce.online": "§c系統透過 API 扣除了您的部分資金！\n§e金額: §c{amount}\n§e操作方: §b{sender}\n§e留言: §f{note}",
+    "uessential.reload.success": "§a外掛設定與資料已重新載入完成（已載入 {langs} 個語言檔案）。§7註：模組指令開關與網頁站點註冊變更仍需重啟伺服器生效。",
+    "uessential.reload.fail_config": "§c重新載入失敗：config.json 存在語法錯誤（{err}），已保留目前執行中的設定。"
 }
